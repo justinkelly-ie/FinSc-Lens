@@ -373,19 +373,15 @@ observeRotatedMoment3D ax g r st = actMaxelR (rotorActionMaxel g r) (observeStat
 --------------------------------------------------------------------------------
 
 ||| External intrinsic Regge vertex curvature readout on a 3-spoke star `(v0; v1, v2, v3)`:
-||| - `rvFaceQuadrea12/23/31` : Archimedes quadreas `A_i` of the 3 face triangles (`> 0` = valid non-degenerate faces)
-||| - `rvApexSpread12/23/31`  : exact rational apex spreads `s_i = A_i / (4 Q_a Q_b)` (`Proportion`)
-||| - `rvGramDet`             : exact `detSymMaxel3 (gramFromQuadrances3 ...)` (`> 0` spherical, `0` flat, `< 0` saddle)
-||| - `rvNormalizedDet`       : scale-free exact `Proportion` (`rvGramDet : (2 * paceScale)^6`)
+||| - `rvFaceQuadreas`  : `Box BoxInt (Fin 3)` of Archimedes quadreas `A_i` (`> 0` = non-degenerate faces)
+||| - `rvApexSpreads`   : exact rational apex spreads `s_i = A_i / (4 Q_a Q_b)` (`Proportion`)
+||| - `rvGramDet`       : exact `detSymMaxel3 (gramFromQuadrances3 ...)` (`> 0` spherical, `0` flat, `< 0` saddle)
+||| - `rvNormalizedDet` : scale-free exact `Proportion` (`rvGramDet : (2 * paceScale)^6`)
 public export
 record ReggeVertexReport where
   constructor MkReggeVertexReport
-  rvFaceQuadrea12 : BoxInt
-  rvFaceQuadrea23 : BoxInt
-  rvFaceQuadrea31 : BoxInt
-  rvApexSpread12  : Proportion
-  rvApexSpread23  : Proportion
-  rvApexSpread31  : Proportion
+  rvFaceQuadreas  : Box BoxInt (Fin 3)
+  rvApexSpreads   : List Proportion
   rvGramDet       : BoxInt
   rvNormalizedDet : Proportion
 
@@ -394,23 +390,17 @@ record ReggeVertexReport where
 public export
 isValidReggeVertexReport : ReggeVertexReport -> Bool
 isValidReggeVertexReport r =
-  r.rvFaceQuadrea12 > 0 &&
-  r.rvFaceQuadrea23 > 0 &&
-  r.rvFaceQuadrea31 > 0 &&
-  isAffineRatio r.rvApexSpread12 &&
-  isAffineRatio r.rvApexSpread23 &&
-  isAffineRatio r.rvApexSpread31 &&
+  boxNodeCount r.rvFaceQuadreas == 3 &&
+  allBox (\_, a => a > 0) r.rvFaceQuadreas &&
+  length r.rvApexSpreads == 3 &&
+  all isAffineRatio r.rvApexSpreads &&
   isAffineRatio r.rvNormalizedDet
 
 public export
 Eq ReggeVertexReport where
   a == b =
-    a.rvFaceQuadrea12 == b.rvFaceQuadrea12 &&
-    a.rvFaceQuadrea23 == b.rvFaceQuadrea23 &&
-    a.rvFaceQuadrea31 == b.rvFaceQuadrea31 &&
-    a.rvApexSpread12 == b.rvApexSpread12 &&
-    a.rvApexSpread23 == b.rvApexSpread23 &&
-    a.rvApexSpread31 == b.rvApexSpread31 &&
+    a.rvFaceQuadreas == b.rvFaceQuadreas &&
+    a.rvApexSpreads == b.rvApexSpreads &&
     a.rvGramDet == b.rvGramDet &&
     a.rvNormalizedDet == b.rvNormalizedDet
 
@@ -419,8 +409,8 @@ Show ReggeVertexReport where
   show r =
     "ReggeVertexReport(det=" ++ show r.rvGramDet ++
     ", normDet=" ++ show r.rvNormalizedDet ++
-    ", faces=(" ++ show r.rvFaceQuadrea12 ++ "," ++ show r.rvFaceQuadrea23 ++ "," ++ show r.rvFaceQuadrea31 ++ ")" ++
-    ", spreads=(" ++ show r.rvApexSpread12 ++ "," ++ show r.rvApexSpread23 ++ "," ++ show r.rvApexSpread31 ++ "))"
+    ", faces=" ++ show r.rvFaceQuadreas ++
+    ", spreads=" ++ show r.rvApexSpreads ++ ")"
 
 ||| Dimension-polymorphic Euclidean quadrance `Q_blue(u, v) = sum_i (v_i - u_i)^2`
 ||| over any `AxisBasis k` (`Space n` or `PureMultiset`), strictly via `HereditaryMSet` algebra.
@@ -488,14 +478,11 @@ observeReggeVertexStar ax p v0 v1 v2 v3 st =
       q12   = qEdge v1 v2
       q23   = qEdge v2 v3
       q31   = qEdge v3 v1
-      a12   = archimedesQuadrea q01 q02 q12
-      a23   = archimedesQuadrea q02 q03 q23
-      a31   = archimedesQuadrea q03 q01 q31
-      s12   = spreadFromQuadrances q01 q02 q12
-      s23   = spreadFromQuadrances q02 q03 q23
-      s31   = spreadFromQuadrances q03 q01 q31
+      faces = [(q01, q02, q12), (q02, q03, q23), (q03, q01, q31)]
+      quads = fromListBox [(FZ, archimedesQuadrea q01 q02 q12), (FS FZ, archimedesQuadrea q02 q03 q23), (FS (FS FZ), archimedesQuadrea q03 q01 q31)]
+      sprs  = map (\(qa, qb, qc) => spreadFromQuadrances qa qb qc) faces
       detG  = detSymMaxel3 (gramFromQuadrances3 q01 q02 q03 q12 q23 q31)
       b2    = 2 * opticalPaceScale p
       b2Sq  = b2 * b2
       b2Six = b2Sq * b2Sq * b2Sq
-  in MkReggeVertexReport a12 a23 a31 s12 s23 s31 detG (MkProportion detG b2Six)
+  in MkReggeVertexReport quads sprs detG (MkProportion detG b2Six)
