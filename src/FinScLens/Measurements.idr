@@ -363,7 +363,7 @@ observeRotatedMoment3D :
   Ord k =>
   AxisBasis k ->
   Maxel BoxInt (Fin 3) (Fin 3) SymForm ->
-  Rotor ->
+  Box BoxInt (Fin 4) ->
   EvolutionState k ->
   Box BoxInt (Fin 3)
 observeRotatedMoment3D ax g r st = actMaxelR (rotorActionMaxel g r) (observeStateMoment3D ax st)
