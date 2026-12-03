@@ -150,18 +150,6 @@ bootInjectAndStep lab mode steps seed = App1.do
   if steps == 0 then App1.pure1 u1 else lab.labStepSteps mode steps u1
 
 export
-runLabFieldSteps :
-  BlackBoxLab e box k ->
-  StepMode ->
-  Nat ->
-  (1 u : box) ->
-  App1 {u = Any} e (EndAudit k)
-runLabFieldSteps lab _    Z     u = lab.labEndAudit u
-runLabFieldSteps lab mode steps u = App1.do
-  u1 <- lab.labStepSteps mode steps u
-  lab.labEndAudit u1
-
-export
 bootInjectAndRun :
   BlackBoxLab e box k ->
   StepMode ->
