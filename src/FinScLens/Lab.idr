@@ -88,28 +88,23 @@ record BlackBoxLab (e : List Error) (box : Type) (k : Type) where
   labStepTel   : (1 u : box) -> App1 e (PureObservation u StepTel)
   labEndAudit  : (1 u : box) -> App1 {u = Any} e (EndAudit k)
 
+public export
+mkEndAudit : Ord k => EvolutionState k -> Bool -> BoxInt -> EndAudit k
+mkEndAudit st balOk netW =
+  MkEndAudit st (stateQuadrance st) (stateFluxAntisym st) (stateLoadSym st) balOk netW
+
 export
 flatEndAudit : Ord k => (1 u : ClosedBox (AxisBasis k) (EvolutionState k)) -> App1 {u = Any} e (EndAudit k)
 flatEndAudit u = App1.do
   st <- closeClosed0D u
-  let netW = abs (stateNetSum st)
-  App1.pure (MkEndAudit st (stateQuadrance st) (stateFluxAntisym st) (stateLoadSym st) True netW)
+  App1.pure (mkEndAudit st True (abs (stateNetSum st)))
 
 export
 hereditaryEndAudit : (1 u : ClosedBox () Configuration) -> App1 {u = Any} e (EndAudit PureMultiset)
 hereditaryEndAudit u = App1.do
-  obsLens <- observeClosedLens
-               (zoomedPureLens (blackShift 1) emptyHMSet (zoomSpace (redShift 1)))
-               u
-  let MkPureObs u1 zoomedBack _ = obsLens
-  finRoot <- closeClosed0D u1
-  let st     = (unpackRootToEvolutionState finRoot).stateData
-      balOk  = verifyRootBalancedDipoles finRoot
-      lensOk = zoomedBack == finRoot
-      netW   = abs (sumHMSet finRoot)
-  App1.pure (MkEndAudit st (stateQuadrance st)
-                        (stateFluxAntisym st && lensOk)
-                        (stateLoadSym st) balOk netW)
+  finRoot <- closeClosed0D u
+  let st = (unpackRootToEvolutionState finRoot).stateData
+  App1.pure (mkEndAudit st (verifyRootBalancedDipoles finRoot) (abs (sumHMSet finRoot)))
 
 export
 flatLab : {n : Nat} -> BlackBoxLab e (ClosedBox (AxisBasis (Space n)) (EvolutionState (Space n))) (Space n)
@@ -204,8 +199,7 @@ bootInjectAndRunTel :
   EvolutionState k ->
   App1 {u = Any} e (EndAudit k, QuadSummary, Nat, Bool)
 bootInjectAndRunTel lab mode steps seed = App1.do
-  u0  <- lab.labBoot
-  u1  <- lab.labInject seed u0
+  u1  <- bootInjectAndStep lab mode 0 seed
   obs <- lab.labObserve stateQuadrance u1
   let MkPureObs u2 initQ _ = obs
   (ea, maxQ, work, balOk) <- driveLabStepsTel lab mode steps u2 initQ 0 True

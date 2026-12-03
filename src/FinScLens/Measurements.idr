@@ -325,8 +325,10 @@ loadQuadrupoleAxes : GroupCoord k => AxisBasis k -> (axA, axB : PureMultiset) ->
 loadQuadrupoleAxes ax axA axB loadM =
   let sA = ax.axisStep axA
       sB = ax.axisStep axB
-  in sumMaxelWhere (\a, b => isJust (canonLinkStart sA a b)) loadM -
-     sumMaxelWhere (\a, b => isJust (canonLinkStart sB a b)) loadM
+  in foldStoredMaxel (\a, b, w, acc =>
+       let acc1 = if isJust (canonLinkStart sA a b) then acc + w else acc
+       in if isJust (canonLinkStart sB a b) then acc1 - w else acc1)
+       0 loadM
 
 --------------------------------------------------------------------------------
 -- 3. PROJECTIVE PROPORTIONS, DEFLECTION SPREAD & EXTERNAL ROTOR-FRAME READOUTS

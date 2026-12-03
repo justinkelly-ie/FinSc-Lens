@@ -66,28 +66,23 @@ public export
 stateNetSum : Ord k => EvolutionState k -> BoxInt
 stateNetSum st = statePolarityNet st + stateFluxNet st
 
+public export
+mkCloseOutcome : (isEmpty : Bool) -> (work : Nat) -> (net : BoxInt) -> (txt : String) -> CloseOutcome
+mkCloseOutcome True  _    _   _   = CleanVacuumCollapse
+mkCloseOutcome False work net txt = FrozenAtHorizon (StaticTime 0 (cast work)) txt work net
+
 ||| Classifies a closed `EvolutionState k` into a `CloseOutcome`.
 public export
 classifyFlatClose : Ord k => EvolutionState k -> CloseOutcome
 classifyFlatClose state =
-  if state == neutral
-    then CleanVacuumCollapse
-    else let work = stateActiveWork state
-             net  = stateNetSum state
-             stT  = StaticTime 0 (cast work)
-         in FrozenAtHorizon stT ("FlatSparse(" ++ show work ++ " active)") work net
+  let work = stateActiveWork state
+  in mkCloseOutcome (state == neutral) work (stateNetSum state) ("FlatSparse(" ++ show work ++ " active)")
 
 ||| Classifies a closed hereditary `Configuration` into a `CloseOutcome`.
 public export
 classifyHereditaryClose : Configuration -> CloseOutcome
 classifyHereditaryClose root =
-  if isEmptyHMSet root
-    then CleanVacuumCollapse
-    else let work = rootActivePeelWork root
-             net  = sumHMSet root
-             txt  = renderPureMultiset root
-             stT  = StaticTime 0 (cast work)
-         in FrozenAtHorizon stT txt work net
+  mkCloseOutcome (isEmptyHMSet root) (rootActivePeelWork root) (sumHMSet root) (renderPureMultiset root)
 
 ||| External observation horizon (`Observer = Time` cutoff + UV zoom depth).
 public export
