@@ -58,22 +58,22 @@ closeOutcomeText (FrozenAtHorizon _ txt _ _) = txt
 public export
 rootActivePeelWork : Configuration -> Nat
 rootActivePeelWork (MkHMSet b) =
-  foldBox (\k, w, acc =>
-             let mag = weightMagnitude w
-             in if isJust (unpackLoadKey k) || isJust (unpackThrottleKey k)
-                  then acc + mag
-                  else acc + mag * S (fastPeelWorkHMSet k))
-          0 b
+  let (dipoles, active) = partitionBox (\k => isJust (unpackLoadKey k) || isJust (unpackThrottleKey k)) b
+  in totalL1Box dipoles + fastPeelWorkHMSet (MkHMSet active)
+
+||| Total global signed sum `statePolarityNet st + stateFluxNet st` of an `EvolutionState k`.
+public export
+stateNetSum : Ord k => EvolutionState k -> BoxInt
+stateNetSum st = statePolarityNet st + stateFluxNet st
 
 ||| Classifies a closed `EvolutionState k` into a `CloseOutcome`.
 public export
 classifyFlatClose : Ord k => EvolutionState k -> CloseOutcome
 classifyFlatClose state =
-  if isEmptyMaxel state.polarityMaxel &&
-     isEmptyMaxel state.loadMaxel && isEmptyMaxel state.throttleMaxel
+  if state == neutral
     then CleanVacuumCollapse
     else let work = stateActiveWork state
-             net  = statePolarityNet state + stateFluxNet state
+             net  = stateNetSum state
              stT  = StaticTime 0 (cast work)
          in FrozenAtHorizon stT ("FlatSparse(" ++ show work ++ " active)") work net
 
@@ -81,7 +81,7 @@ classifyFlatClose state =
 public export
 classifyHereditaryClose : Configuration -> CloseOutcome
 classifyHereditaryClose root =
-  if root == emptyHMSet
+  if isEmptyHMSet root
     then CleanVacuumCollapse
     else let work = rootActivePeelWork root
              net  = sumHMSet root
@@ -213,25 +213,33 @@ public export
 isBalancedSplit : (BoxInt, BoxInt) -> Bool
 isBalancedSplit (wA, wB) = wA + wB == 0
 
+||| Shared boundary validator lifting any `Bool` recognizer into `App e (Subset a ...)`, throwing `mkErr x` on `No`.
+public export
+requireBy :
+  Has [Exception err] e =>
+  (pred : a -> Bool) ->
+  (a -> err) ->
+  (x : a) ->
+  App e (Subset a (\v => pred v = True))
+requireBy pred mkErr x =
+  case recognizeBy pred x of
+    Yes prf => pure (Element x prf)
+    No _    => throw (mkErr x)
+
 ||| Enforces global 0D zero-sum neutrality (`wA + wB == 0`) via `recognizeBy isBalancedSplit`.
 export
 requireBalancedSplit :
   Has [Exception UniverseErr] e =>
   (wA, wB : BoxInt) -> App e (Subset (BoxInt, BoxInt) (\p => isBalancedSplit p = True))
 requireBalancedSplit wA wB =
-  case recognizeBy isBalancedSplit (wA, wB) of
-    Yes prf => pure (Element (wA, wB) prf)
-    No _    => throw (UnbalancedVacuumSplitError (wA + wB))
+  requireBy isBalancedSplit (\(a, b) => UnbalancedVacuumSplitError (a + b)) (wA, wB)
 
 ||| Enforces a bounded `HorizonSpec` (`Rule 01`) via `recognizeBy isValidHorizonSpec` before probing `App1`.
 export
 requireValidHorizon :
   Has [Exception UniverseErr] e =>
   (spec : HorizonSpec) -> App e (Subset HorizonSpec (\h => isValidHorizonSpec h = True))
-requireValidHorizon spec =
-  case recognizeBy isValidHorizonSpec spec of
-    Yes prf => pure (Element spec prf)
-    No _    => throw (InvalidHorizonSpecError spec)
+requireValidHorizon = requireBy isValidHorizonSpec InvalidHorizonSpecError
 
 --------------------------------------------------------------------------------
 -- 3. POLYNUMBER HORIZON CUTOFFS & GOH SPREAD STREAM FREEZE-OUT

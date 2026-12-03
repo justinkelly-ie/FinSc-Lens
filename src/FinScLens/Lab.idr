@@ -74,13 +74,17 @@ isValidEndAudit a =
   a.eaNetSum == 0
 
 public export
+endAuditFlagsOk : EndAudit k -> Bool
+endAuditFlagsOk a = a.eaBalOk && a.eaAntiOk && a.eaSymOk
+
+public export
 record BlackBoxLab (e : List Error) (box : Type) (k : Type) where
   constructor MkBlackBoxLab
   labBasis     : AxisBasis k
   labBoot      : App1 e box
   labInject    : EvolutionState k -> (1 u : box) -> App1 e box
   labStepSteps : StepMode -> Nat -> (1 u : box) -> App1 e box
-  labQuadrance : (1 u : box) -> App1 e (PureObservation u BoxInt)
+  labObserve   : {0 out : Type} -> (EvolutionState k -> out) -> (1 u : box) -> App1 e (PureObservation u out)
   labStepTel   : (1 u : box) -> App1 e (PureObservation u StepTel)
   labEndAudit  : (1 u : box) -> App1 {u = Any} e (EndAudit k)
 
@@ -88,8 +92,7 @@ export
 flatEndAudit : Ord k => (1 u : ClosedBox (AxisBasis k) (EvolutionState k)) -> App1 {u = Any} e (EndAudit k)
 flatEndAudit u = App1.do
   st <- closeClosed0D u
-  let closed = classifyFlatClose st
-      netW   = abs (statePolarityNet st + stateFluxNet st) + abs (closeNetSum closed)
+  let netW = abs (stateNetSum st)
   App1.pure (MkEndAudit st (stateQuadrance st) (stateFluxAntisym st) (stateLoadSym st) True netW)
 
 export
@@ -103,9 +106,7 @@ hereditaryEndAudit u = App1.do
   let st     = (unpackRootToEvolutionState finRoot).stateData
       balOk  = verifyRootBalancedDipoles finRoot
       lensOk = zoomedBack == finRoot
-      rNet   = sumHMSet finRoot
-      closed = classifyHereditaryClose finRoot
-      netW   = abs rNet + abs (closeNetSum closed)
+      netW   = abs (sumHMSet finRoot)
   App1.pure (MkEndAudit st (stateQuadrance st)
                         (stateFluxAntisym st && lensOk)
                         (stateLoadSym st) balOk netW)
@@ -118,7 +119,7 @@ flatLab =
     (bootFlatWith spaceBasis)
     injectFlatState
     (\mode, steps => stepFlatStepsWith steps (canonDynamicsParams mode))
-    (observeClosedPure stateQuadrance)
+    (\proj, u => observeClosedPure proj u)
     (observeClosedPure (\st => MkStepTel (stateQuadrance st) (stateActiveWork st) True))
     flatEndAudit
 
@@ -130,7 +131,7 @@ hereditaryLab minDim =
     bootHereditary0D
     injectHereditaryState
     (\mode, steps => stepHereditaryStepsWith minDim steps (canonDynamicsParams mode))
-    (observeClosedPure (\r => stateQuadrance (unpackRootToEvolutionState r).stateData))
+    (\proj, u => observeClosedPure (\r => proj (unpackRootToEvolutionState r).stateData) u)
     (observeClosedPure (\r => MkStepTel (stateQuadrance (unpackRootToEvolutionState r).stateData)
                                         (rootActivePeelWork r)
                                         (verifyRootBalancedDipoles r)))
@@ -161,6 +162,23 @@ bootInjectAndRun lab mode steps seed = App1.do
   runLabFieldSteps lab mode steps u1
 
 export
+bootInjectObserveAndClose :
+  BlackBoxLab e box k ->
+  StepMode ->
+  Nat ->
+  EvolutionState k ->
+  (EvolutionState k -> out) ->
+  App1 {u = Any} e (out, EndAudit k)
+bootInjectObserveAndClose lab mode steps seed proj = App1.do
+  u0  <- lab.labBoot
+  u1  <- lab.labInject seed u0
+  u2  <- lab.labStepSteps mode steps u1
+  obs <- lab.labObserve proj u2
+  let MkPureObs u3 val _ = obs
+  ea  <- lab.labEndAudit u3
+  App1.pure (val, ea)
+
+export
 driveLabStepsTel :
   BlackBoxLab e box k ->
   StepMode ->
@@ -179,3 +197,19 @@ driveLabStepsTel lab mode (S rem) u maxQ accWork balOk = App1.do
   let MkPureObs u2 tel _ = obs
   let nextMax = if tel.stQuad > maxQ then tel.stQuad else maxQ
   driveLabStepsTel lab mode rem u2 nextMax (accWork + tel.stWork) (balOk && tel.stBalOk)
+
+export
+bootInjectAndRunTel :
+  Ord k =>
+  BlackBoxLab e box k ->
+  StepMode ->
+  Nat ->
+  EvolutionState k ->
+  App1 {u = Any} e (EndAudit k, QuadSummary, Nat, Bool)
+bootInjectAndRunTel lab mode steps seed = App1.do
+  u0  <- lab.labBoot
+  u1  <- lab.labInject seed u0
+  obs <- lab.labObserve stateQuadrance u1
+  let MkPureObs u2 initQ _ = obs
+  (ea, maxQ, work, balOk) <- driveLabStepsTel lab mode steps u2 initQ 0 True
+  App1.pure (ea, MkQuadSummary initQ ea.eaQuad maxQ ea.eaNetSum, work, balOk)

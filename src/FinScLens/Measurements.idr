@@ -23,137 +23,143 @@ isUnitShare : Proportion -> Bool
 isUnitShare p =
   isAffineRatio p && propGe p (MkProportion 0 1) && propLe p (MkProportion 1 1)
 
+public export
+safeAffineProp : BoxInt -> BoxInt -> Proportion
+safeAffineProp num den = if den == 0 then MkProportion 0 1 else MkProportion num den
+
+||| Canonical quadrance and signed net-sum summary `(qsInitQ, qsFinalQ, qsMaxQ, qsNetSum)`.
+public export
+record QuadSummary where
+  constructor MkQuadSummary
+  qsInitQ  : BoxInt
+  qsFinalQ : BoxInt
+  qsMaxQ   : BoxInt
+  qsNetSum : BoxInt
+
+public export
+Eq QuadSummary where
+  a == b = a.qsInitQ == b.qsInitQ && a.qsFinalQ == b.qsFinalQ && a.qsMaxQ == b.qsMaxQ && a.qsNetSum == b.qsNetSum
+
+public export
+Show QuadSummary where
+  show q = "Q=" ++ show q.qsInitQ ++ "->" ++ show q.qsFinalQ ++ ", maxQ=" ++ show q.qsMaxQ ++ ", net=" ++ show q.qsNetSum
+
+public export
+isValidQuadSummary : QuadSummary -> Bool
+isValidQuadSummary q = isValidQuadBounds q.qsInitQ q.qsFinalQ q.qsMaxQ
+
+||| Monotonic non-increasing quadrance and exact zero-sum neutrality (`finalQ <= initQ`, `maxQ <= initQ`, `netSum == 0`).
+public export
+isConservedMonoQuad : QuadSummary -> Bool
+isConservedMonoQuad q =
+  q.qsNetSum == 0 && q.qsFinalQ <= q.qsInitQ && q.qsMaxQ <= q.qsInitQ
+
+||| Transverse-band rational centroid `(probeX, probeY)` and integrated transverse flux `probeSy`.
+public export
+record BandProbe where
+  constructor MkBandProbe
+  probeX  : Proportion
+  probeY  : Proportion
+  probeSy : BoxInt
+
+public export
+Eq BandProbe where
+  a == b = a.probeX == b.probeX && a.probeY == b.probeY && a.probeSy == b.probeSy
+
+public export
+Show BandProbe where
+  show p = "(" ++ show p.probeX ++ ", " ++ show p.probeY ++ ", Sy=" ++ show p.probeSy ++ ")"
+
+public export
+isValidBandProbe : BandProbe -> Bool
+isValidBandProbe p = isAffineRatio p.probeX && isAffineRatio p.probeY
+
 ||| Trajectory & quadrance readout for a localized excitation evolving under quadratic link exchanges.
 public export
 record ExcitationReport where
   constructor MkExcitationReport
-  meanX           : Proportion
-  meanY           : Proportion
-  fluxYAccum      : BoxInt
-  initQuadrance   : BoxInt
-  finalQuadrance  : BoxInt
-  maxQuadrance    : BoxInt
-  polarityNetSum  : BoxInt
+  excProbe        : BandProbe
+  excQuad         : QuadSummary
   activeWorkSteps : Nat
 
 ||| Sterling recognition predicate verifying finite affine `Proportion` centroids and quadrance bounds.
 public export
 isValidExcitationReport : ExcitationReport -> Bool
-isValidExcitationReport r =
-  isAffineRatio r.meanX &&
-  isAffineRatio r.meanY &&
-  isValidQuadBounds r.initQuadrance r.finalQuadrance r.maxQuadrance
+isValidExcitationReport r = isValidBandProbe r.excProbe && isValidQuadSummary r.excQuad
 
 public export
 Eq ExcitationReport where
   a == b =
-    a.meanX == b.meanX &&
-    a.meanY == b.meanY &&
-    a.fluxYAccum == b.fluxYAccum &&
-    a.initQuadrance == b.initQuadrance &&
-    a.finalQuadrance == b.finalQuadrance &&
-    a.maxQuadrance == b.maxQuadrance &&
-    a.polarityNetSum == b.polarityNetSum &&
+    a.excProbe == b.excProbe &&
+    a.excQuad == b.excQuad &&
     a.activeWorkSteps == b.activeWorkSteps
 
 public export
 Show ExcitationReport where
   show r =
-    "ExcitationReport(meanX=" ++ show r.meanX ++
-    ", meanY=" ++ show r.meanY ++
-    ", fluxYAccum=" ++ show r.fluxYAccum ++
-    ", initQ=" ++ show r.initQuadrance ++
-    ", finalQ=" ++ show r.finalQuadrance ++
-    ", maxQ=" ++ show r.maxQuadrance ++
-    ", net=" ++ show r.polarityNetSum ++
+    "ExcitationReport(probe=" ++ show r.excProbe ++
+    ", " ++ show r.excQuad ++
     ", work=" ++ show r.activeWorkSteps ++ ")"
 
 ||| Readout comparing bound-dipole self-trapping under interaction load vs free linear dispersion.
 public export
 record SelfTrapReport where
   constructor MkSelfTrapReport
-  initQuadrance  : BoxInt
-  finalQuadrance : BoxInt
-  maxQuadrance   : BoxInt
-  coreShare      : Proportion
-  netSignedSum   : BoxInt
-  workSteps      : Nat
+  stQuad    : QuadSummary
+  coreShare : Proportion
+  workSteps : Nat
 
 ||| Sterling recognition predicate verifying unit `coreShare` in `[0, 1]` and quadrance bounds.
 public export
 isValidSelfTrapReport : SelfTrapReport -> Bool
-isValidSelfTrapReport r =
-  isUnitShare r.coreShare &&
-  isValidQuadBounds r.initQuadrance r.finalQuadrance r.maxQuadrance
+isValidSelfTrapReport r = isUnitShare r.coreShare && isValidQuadSummary r.stQuad
 
 public export
 Eq SelfTrapReport where
-  a == b =
-    a.initQuadrance == b.initQuadrance &&
-    a.finalQuadrance == b.finalQuadrance &&
-    a.maxQuadrance == b.maxQuadrance &&
-    a.coreShare == b.coreShare &&
-    a.netSignedSum == b.netSignedSum &&
-    a.workSteps == b.workSteps
+  a == b = a.stQuad == b.stQuad && a.coreShare == b.coreShare && a.workSteps == b.workSteps
 
 public export
 Show SelfTrapReport where
   show r =
-    "SelfTrapReport(Q=" ++ show r.initQuadrance ++ "->" ++ show r.finalQuadrance ++
-    ", maxQ=" ++ show r.maxQuadrance ++
+    "SelfTrapReport(" ++ show r.stQuad ++
     ", coreShare=" ++ show r.coreShare ++
-    ", net=" ++ show r.netSignedSum ++
     ", work=" ++ show r.workSteps ++ ")"
 
 ||| Readout for equal-quadrance 2-body mutual deflection (with zero background dipole).
 public export
 record TwoBodyReport where
   constructor MkTwoBodyReport
-  tbBotY        : Proportion
-  tbTopY        : Proportion
-  tbSingleBotY  : Proportion
-  tbBotSy       : BoxInt
-  tbTopSy       : BoxInt
-  tbSingleBotSy : BoxInt
+  tbBot         : BandProbe
+  tbTop         : BandProbe
+  tbSingleBot   : BandProbe
   tbLinearBotSy : BoxInt
-  tbInitQ       : BoxInt
-  tbFinalQ      : BoxInt
-  tbMaxQ        : BoxInt
-  tbNetSum      : BoxInt
+  tbQuad        : QuadSummary
 
 ||| Sterling recognition predicate verifying finite affine centroid `Proportion` fields and quadrance bounds.
 public export
 isValidTwoBodyReport : TwoBodyReport -> Bool
 isValidTwoBodyReport r =
-  isAffineRatio r.tbBotY &&
-  isAffineRatio r.tbTopY &&
-  isAffineRatio r.tbSingleBotY &&
-  isValidQuadBounds r.tbInitQ r.tbFinalQ r.tbMaxQ
+  isValidBandProbe r.tbBot &&
+  isValidBandProbe r.tbTop &&
+  isValidBandProbe r.tbSingleBot &&
+  isValidQuadSummary r.tbQuad
 
 public export
 Eq TwoBodyReport where
   a == b =
-    a.tbBotY == b.tbBotY &&
-    a.tbTopY == b.tbTopY &&
-    a.tbSingleBotY == b.tbSingleBotY &&
-    a.tbBotSy == b.tbBotSy &&
-    a.tbTopSy == b.tbTopSy &&
-    a.tbSingleBotSy == b.tbSingleBotSy &&
+    a.tbBot == b.tbBot &&
+    a.tbTop == b.tbTop &&
+    a.tbSingleBot == b.tbSingleBot &&
     a.tbLinearBotSy == b.tbLinearBotSy &&
-    a.tbInitQ == b.tbInitQ &&
-    a.tbFinalQ == b.tbFinalQ &&
-    a.tbMaxQ == b.tbMaxQ &&
-    a.tbNetSum == b.tbNetSum
+    a.tbQuad == b.tbQuad
 
 public export
 Show TwoBodyReport where
   show r =
-    "TwoBodyReport(dy=" ++ show (subProportion r.tbBotY r.tbSingleBotY) ++
-    ", yBot=" ++ show r.tbBotY ++ ", yTop=" ++ show r.tbTopY ++
-    ", SyBot=" ++ show r.tbBotSy ++ ", SyTop=" ++ show r.tbTopSy ++
-    " vs 1exc=" ++ show r.tbSingleBotSy ++ ", lin=" ++ show r.tbLinearBotSy ++
-    ", Q=" ++ show r.tbInitQ ++ "->" ++ show r.tbFinalQ ++
-    ", maxQ=" ++ show r.tbMaxQ ++ ", net=" ++ show r.tbNetSum ++ ")"
+    "TwoBodyReport(dy=" ++ show (subProportion r.tbBot.probeY r.tbSingleBot.probeY) ++
+    ", bot=" ++ show r.tbBot ++ ", top=" ++ show r.tbTop ++
+    ", 1exc=" ++ show r.tbSingleBot ++ ", linSy=" ++ show r.tbLinearBotSy ++
+    ", " ++ show r.tbQuad ++ ")"
 
 ||| Readout proving finite-speed `c = 1` causal cone propagation:
 ||| exact zero perturbation at spacelike separation (`t = 2`) followed by deflection at `t = 18`.
@@ -162,72 +168,57 @@ record CausalLightConeReport where
   constructor MkCausalLightConeReport
   clSpacelikeExact : Bool
   clEarlyVacX      : Proportion
-  clEarlyDpX       : Proportion
-  clEarlyDpSy      : BoxInt
+  clEarlyDp        : BandProbe
   clLateVacX       : Proportion
-  clLateDpX        : Proportion
-  clLateDpY        : Proportion
-  clLateDpSy       : BoxInt
+  clLateDp         : BandProbe
 
 ||| Sterling recognition predicate verifying finite affine cone centroid `Proportion`s (`den /= 0`).
 public export
 isValidCausalLightConeReport : CausalLightConeReport -> Bool
 isValidCausalLightConeReport r =
-  isAffineRatio r.clEarlyVacX && isAffineRatio r.clEarlyDpX &&
-  isAffineRatio r.clLateVacX && isAffineRatio r.clLateDpX && isAffineRatio r.clLateDpY
+  isAffineRatio r.clEarlyVacX && isAffineRatio r.clLateVacX &&
+  isValidBandProbe r.clEarlyDp && isValidBandProbe r.clLateDp
 
 public export
 Eq CausalLightConeReport where
   a == b =
     a.clSpacelikeExact == b.clSpacelikeExact &&
     a.clEarlyVacX == b.clEarlyVacX &&
-    a.clEarlyDpX == b.clEarlyDpX &&
-    a.clEarlyDpSy == b.clEarlyDpSy &&
+    a.clEarlyDp == b.clEarlyDp &&
     a.clLateVacX == b.clLateVacX &&
-    a.clLateDpX == b.clLateDpX &&
-    a.clLateDpY == b.clLateDpY &&
-    a.clLateDpSy == b.clLateDpSy
+    a.clLateDp == b.clLateDp
 
 public export
 Show CausalLightConeReport where
   show r =
     "CausalLightCone(spacelikeExact=" ++ show r.clSpacelikeExact ++
-    ", t2: VacX=" ++ show r.clEarlyVacX ++ " vs DpX=" ++ show r.clEarlyDpX ++ ", DpSy=" ++ show r.clEarlyDpSy ++
-    " -> t18: VacX=" ++ show r.clLateVacX ++ " vs DpX=" ++ show r.clLateDpX ++ ", DpY=" ++ show r.clLateDpY ++ ", DpSy=" ++ show r.clLateDpSy ++ ")"
+    ", t2: VacX=" ++ show r.clEarlyVacX ++ " vs Dp=" ++ show r.clEarlyDp ++
+    " -> t18: VacX=" ++ show r.clLateVacX ++ " vs Dp=" ++ show r.clLateDp ++ ")"
 
 ||| Readout for anisotropic directional load stress and quadrupole polarization (`sum_X L - sum_Y L`).
 public export
 record AnisotropicStressReport where
   constructor MkAnisotropicStressReport
-  asQuadHoriz    : BoxInt
-  asQuadVert     : BoxInt
-  asProbeHorizX  : Proportion
-  asProbeHorizY  : Proportion
-  asProbeHorizSy : BoxInt
-  asProbeVertX   : Proportion
-  asProbeVertY   : Proportion
-  asProbeVertSy  : BoxInt
-  asSymLoadOk    : Bool
-  asNetSum       : BoxInt
+  asQuadHoriz  : BoxInt
+  asQuadVert   : BoxInt
+  asProbeHoriz : BandProbe
+  asProbeVert  : BandProbe
+  asSymLoadOk  : Bool
+  asNetSum     : BoxInt
 
 ||| Sterling recognition predicate verifying finite affine probe centroid `Proportion`s (`den /= 0`).
 public export
 isValidAnisotropicStressReport : AnisotropicStressReport -> Bool
 isValidAnisotropicStressReport r =
-  isAffineRatio r.asProbeHorizX && isAffineRatio r.asProbeHorizY &&
-  isAffineRatio r.asProbeVertX && isAffineRatio r.asProbeVertY
+  isValidBandProbe r.asProbeHoriz && isValidBandProbe r.asProbeVert
 
 public export
 Eq AnisotropicStressReport where
   a == b =
     a.asQuadHoriz == b.asQuadHoriz &&
     a.asQuadVert == b.asQuadVert &&
-    a.asProbeHorizX == b.asProbeHorizX &&
-    a.asProbeHorizY == b.asProbeHorizY &&
-    a.asProbeHorizSy == b.asProbeHorizSy &&
-    a.asProbeVertX == b.asProbeVertX &&
-    a.asProbeVertY == b.asProbeVertY &&
-    a.asProbeVertSy == b.asProbeVertSy &&
+    a.asProbeHoriz == b.asProbeHoriz &&
+    a.asProbeVert == b.asProbeVert &&
     a.asSymLoadOk == b.asSymLoadOk &&
     a.asNetSum == b.asNetSum
 
@@ -236,9 +227,9 @@ Show AnisotropicStressReport where
   show r =
     "AnisotropicStress(Q_H=" ++ show r.asQuadHoriz ++
     ", Q_V=" ++ show r.asQuadVert ++
-    ", probeH=(" ++ show r.asProbeHorizX ++ "," ++ show r.asProbeHorizY ++ ",Sy=" ++ show r.asProbeHorizSy ++ ")" ++
-    ", probeV=(" ++ show r.asProbeVertX ++ "," ++ show r.asProbeVertY ++ ",Sy=" ++ show r.asProbeVertSy ++ ")" ++
-    ", dX=" ++ show (subProportion r.asProbeHorizX r.asProbeVertX) ++
+    ", probeH=" ++ show r.asProbeHoriz ++
+    ", probeV=" ++ show r.asProbeVert ++
+    ", dX=" ++ show (subProportion r.asProbeHoriz.probeX r.asProbeVert.probeX) ++
     ", sym=" ++ show r.asSymLoadOk ++
     ", net=" ++ show r.asNetSum ++ ")"
 
@@ -257,28 +248,25 @@ inSpaceBox ax lo hi pos = go Z lo hi (ax.toSiteMSet pos)
           c = cast (lookupKeyHMSet (axisAtom idx) s)
       in c >= l && c <= h && go (S idx) ls hs s
 
-public export
-canonAnyLinkStart : GroupCoord k => AxisBasis k -> Maxel BoxInt k k DiagAntisymForm -> k -> k -> Maybe k
-canonAnyLinkStart ax pol a b =
-  findBox (\axKey, _ => canonLinkStart (ax.axisStep axKey) a b)
-          (activeAxisAtomsOf ax pol)
-
 ||| Exact rational share `[coreQ : totQ]` of `quadranceOf st.polarityMaxel` localized inside `[lo..hi]`.
 public export
 fieldCoreQuadranceShare : {n : Nat} -> GroupCoord k => AxisBasis k -> (lo, hi : Space n) -> EvolutionState k -> Proportion
 fieldCoreQuadranceShare ax lo hi st =
   let inCore = inSpaceBox ax lo hi
+      axes   = activeAxisAtomsOf ax st.polarityMaxel
       qM     = quadranceOf st.polarityMaxel
       totQ   = sumStoredMaxel qM
       cM     = filterMaxel (\a, b =>
                              if a == b
                                then inCore a
-                               else case canonAnyLinkStart ax st.polarityMaxel a b of
-                                      Just s  => inCore s
-                                      Nothing => False)
+                               else maybe False inCore (findBox (\axKey, _ => canonLinkStart (ax.axisStep axKey) a b) axes))
                            qM
       cTot   = sumStoredMaxel cM
-  in if totQ <= 0 then MkProportion 0 1 else MkProportion cTot totQ
+  in if totQ <= 0 then MkProportion 0 1 else safeAffineProp cTot totQ
+
+public export
+weightedMomentMSet : Ord k => AxisBasis k -> Box BoxInt k -> PureMultiset
+weightedMomentMSet ax wBox = flattenHMSetBox (mapBox ax.toSiteMSet wBox)
 
 public export
 bandMomentsWithPol :
@@ -292,7 +280,7 @@ bandMomentsWithPol ax axisT tLo tHi dPol =
   let bandPol    = filterBox (\a => let t = coordAlong ax axisT a in t >= tLo && t <= tHi) (diagBox dPol)
       qpBox      = bandPol .*. bandPol
       accQPol    = totalMassBox qpBox
-      momentMSet = flattenHMSetBox (mapBox ax.toSiteMSet qpBox)
+      momentMSet = weightedMomentMSet ax qpBox
   in (bandPol, lookupKeyHMSet (axisAtom 0) momentMSet, lookupKeyHMSet axisT momentMSet, accQPol)
 
 ||| Transverse-axis (`axisT`, `tLo <= t <= tHi`) background-subtracted excitation readout,
@@ -304,19 +292,17 @@ measureBandAxis :
   (axisT : PureMultiset) ->
   (tLo, tHi : BoxInt) ->
   (st, bgSt : EvolutionState k) ->
-  (initQ, finalQ, maxQ : BoxInt) ->
+  QuadSummary ->
   (workSteps : Nat) ->
   ExcitationReport
-measureBandAxis ax axisT tLo tHi st bgSt initQ finalQ maxQ workSteps =
-  let dPol                   = subM st.polarityMaxel bgSt.polarityMaxel
-      stepT                  = ax.axisStep axisT
+measureBandAxis ax axisT tLo tHi st bgSt quad workSteps =
+  let dPol                       = subM st.polarityMaxel bgSt.polarityMaxel
+      stepT                      = ax.axisStep axisT
       (bandPol, wX, wT, accQPol) = bandMomentsWithPol ax axisT tLo tHi dPol
-      dFluxT                 = filterMaxel (\x, y => y == combine x stepT) (toGeneralMaxel (offDiagMaxel dPol))
-      accFlux                = bandPol <.> (contractRMaxel dFluxT <+> contractLMaxel dFluxT)
-      mx                     = if accQPol == 0 then MkProportion 0 1 else MkProportion wX accQPol
-      mt                     = if accQPol == 0 then MkProportion 0 1 else MkProportion wT accQPol
-      net                    = statePolarityNet st + stateFluxNet st
-  in MkExcitationReport mx mt accFlux initQ finalQ maxQ net workSteps
+      dFluxT                     = filterMaxel (\x, y => y == combine x stepT) (toGeneralMaxel (offDiagMaxel dPol))
+      accFlux                    = bandPol <.> (contractRMaxel dFluxT <+> contractLMaxel dFluxT)
+      probe                      = MkBandProbe (safeAffineProp wX accQPol) (safeAffineProp wT accQPol) accFlux
+  in MkExcitationReport probe quad workSteps
 
 ||| Bit-for-bit check that `(st - bgSt)` matches `vacSt` identically on every polarity entry
 ||| inside the hyperbox `[lo..hi]` (confirming zero action-at-a-distance outside the `c = 1` cone).
@@ -339,14 +325,8 @@ loadQuadrupoleAxes : GroupCoord k => AxisBasis k -> (axA, axB : PureMultiset) ->
 loadQuadrupoleAxes ax axA axB loadM =
   let sA = ax.axisStep axA
       sB = ax.axisStep axB
-  in foldStoredMaxel
-       (\a, b, w, acc =>
-          case canonLinkStart sA a b of
-            Just _  => acc + w
-            Nothing => case canonLinkStart sB a b of
-                         Just _  => acc - w
-                         Nothing => acc)
-       0 loadM
+  in sumStoredMaxel (filterMaxel (\a, b => isJust (canonLinkStart sA a b)) loadM) -
+     sumStoredMaxel (filterMaxel (\a, b => isJust (canonLinkStart sB a b)) loadM)
 
 --------------------------------------------------------------------------------
 -- 3. PROJECTIVE PROPORTIONS, DEFLECTION SPREAD & EXTERNAL ROTOR-FRAME READOUTS
@@ -371,11 +351,9 @@ measureBandDeflectionSpread ax axisT tLo tHi t0 st bgSt =
 public export
 observeStateMoment3D : Ord k => AxisBasis k -> EvolutionState k -> Box BoxInt (Fin 3)
 observeStateMoment3D ax st =
-  let qDiag      = diagBox (quadranceOf st.polarityMaxel)
-      momentMSet = flattenHMSetBox (mapBox ax.toSiteMSet qDiag)
-  in vec3Box (lookupKeyHMSet (axisAtom 0) momentMSet)
-             (lookupKeyHMSet (axisAtom 1) momentMSet)
-             (lookupKeyHMSet (axisAtom 2) momentMSet)
+  let d          = diagBox st.polarityMaxel
+      momentMSet = weightedMomentMSet ax (scaleBox (MkBoxInt 2) (d .*. d))
+  in tabulateFinBox (\i => lookupKeyHMSet (axisAtom (finToNat i)) momentMSet)
 
 ||| External rotor-frame observation `actMaxelR (rotorActionMaxel g r)` on the 3D state moment (`st` untouched).
 public export
@@ -513,9 +491,9 @@ observeReggeVertexStar ax p v0 v1 v2 v3 st =
       a12   = archimedesQuadrea q01 q02 q12
       a23   = archimedesQuadrea q02 q03 q23
       a31   = archimedesQuadrea q03 q01 q31
-      s12   = spreadFromQuadrances q01 q02 q12
-      s23   = spreadFromQuadrances q02 q03 q23
-      s31   = spreadFromQuadrances q03 q01 q31
+      s12   = MkProportion a12 (4 * q01 * q02)
+      s23   = MkProportion a23 (4 * q02 * q03)
+      s31   = MkProportion a31 (4 * q03 * q01)
       detG  = detSymMaxel3 (gramFromQuadrances3 q01 q02 q03 q12 q23 q31)
       b2    = 2 * opticalPaceScale p
       b2Sq  = b2 * b2
