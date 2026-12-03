@@ -21,7 +21,7 @@ Finite-Science (Layer 4: Top-of-Stack Application & Interface Shell)
 
 - [`Horizons.idr`](src/FinScLens/Horizons.idr) — Observer `Time` / UV cutoffs (`HorizonSpec`, `mkPolyBoundHorizonSpec`, `observeHorizonFreeze`), `CloseOutcome` classification & `rootActivePeelWork`, quenched `TopologicalRelic` (`castSupportHMSet`), Goh spread stream freeze-out, and `Dec`/`Subset` boundary validators.
 - [`Measurements.idr`](src/FinScLens/Measurements.idr) — Readout records (`ExcitationReport`, `SelfTrapReport`, `TwoBodyReport`, `CausalLightConeReport`, `AnisotropicStressReport`, `ReggeVertexReport`), spatial moment/flux/quadrupole reductions (`measureBandAxis`, `fieldCoreQuadranceShare`, `bandsEqualInBox`, `loadQuadrupoleAxes`), division-free projective/rotor-frame readouts (`measureBandDeflectionSpread`, `observeStateMoment3D`, `observeRotatedMoment3D`), and emergent dynamical Regge vertex curvature (`opticalEdgeQuadrance`, `reggeStar2D`, `reggeStar3D`, `observeReggeVertexStar`).
-- [`Lab.idr`](src/FinScLens/Lab.idr) — Polymorphic multi-observer harness (`BlackBoxLab`, `StepTel`, `EndAudit`, `isValidStepTel`, `isValidEndAudit`, `flatLab`, `hereditaryLab`, `bootInjectAndRun`, `driveLabStepsTel`) comparing `FlatBlackBox (Space n)` and `HereditaryBlackBox` (`PureMultiset`) over strict `App1` linearity.
+- [`Lab.idr`](src/FinScLens/Lab.idr) — Polymorphic multi-observer harness (`BlackBoxLab`, `StepTel`, `EndAudit`, `isValidStepTel`, `isValidEndAudit`, `flatLab`, `hereditaryLab`, `bootInjectAndRun`, `driveLabStepsTel`) comparing `ClosedBox (AxisBasis (Space n)) (EvolutionState (Space n))` and `ClosedBox () Configuration` (`PureMultiset`) over strict `App1` linearity.
 
 ## Building & Installing
 

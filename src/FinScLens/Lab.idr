@@ -85,21 +85,21 @@ record BlackBoxLab (e : List Error) (box : Type) (k : Type) where
   labEndAudit  : (1 u : box) -> App1 {u = Any} e (EndAudit k)
 
 export
-flatEndAudit : Ord k => (1 u : FlatBlackBox k) -> App1 {u = Any} e (EndAudit k)
+flatEndAudit : Ord k => (1 u : ClosedBox (AxisBasis k) (EvolutionState k)) -> App1 {u = Any} e (EndAudit k)
 flatEndAudit u = App1.do
-  st <- closeFlat0D u
+  st <- closeClosed0D u
   let closed = classifyFlatClose st
       netW   = abs (statePolarityNet st + stateFluxNet st) + abs (closeNetSum closed)
   App1.pure (MkEndAudit st (stateQuadrance st) (stateFluxAntisym st) (stateLoadSym st) True netW)
 
 export
-hereditaryEndAudit : (1 u : HereditaryBlackBox) -> App1 {u = Any} e (EndAudit PureMultiset)
+hereditaryEndAudit : (1 u : ClosedBox () Configuration) -> App1 {u = Any} e (EndAudit PureMultiset)
 hereditaryEndAudit u = App1.do
-  obsLens <- observeHereditaryPure
-               (applyExternalLens (zoomedPureLens (blackShift 1) emptyHMSet (zoomSpace (redShift 1))))
+  obsLens <- observeClosedLens
+               (zoomedPureLens (blackShift 1) emptyHMSet (zoomSpace (redShift 1)))
                u
   let MkPureObs u1 zoomedBack _ = obsLens
-  finRoot <- closeHereditary0D u1
+  finRoot <- closeClosed0D u1
   let st     = (unpackRootToEvolutionState finRoot).stateData
       balOk  = verifyRootBalancedDipoles finRoot
       lensOk = zoomedBack == finRoot
@@ -111,29 +111,29 @@ hereditaryEndAudit u = App1.do
                         (stateLoadSym st) balOk netW)
 
 export
-flatLab : {n : Nat} -> BlackBoxLab e (FlatBlackBox (Space n)) (Space n)
+flatLab : {n : Nat} -> BlackBoxLab e (ClosedBox (AxisBasis (Space n)) (EvolutionState (Space n))) (Space n)
 flatLab =
   MkBlackBoxLab
     spaceBasis
     (bootFlatWith spaceBasis)
     injectFlatState
     (\mode, steps => stepFlatStepsWith steps (canonDynamicsParams mode))
-    (observeFlatPure stateQuadrance)
-    (observeFlatPure (\st => MkStepTel (stateQuadrance st) (stateActiveWork st) True))
+    (observeClosedPure stateQuadrance)
+    (observeClosedPure (\st => MkStepTel (stateQuadrance st) (stateActiveWork st) True))
     flatEndAudit
 
 export
-hereditaryLab : (minDim : Nat) -> BlackBoxLab e HereditaryBlackBox PureMultiset
+hereditaryLab : (minDim : Nat) -> BlackBoxLab e (ClosedBox () Configuration) PureMultiset
 hereditaryLab minDim =
   MkBlackBoxLab
     (pureMSetBasis minDim)
     bootHereditary0D
     injectHereditaryState
     (\mode, steps => stepHereditaryStepsWith minDim steps (canonDynamicsParams mode))
-    (observeHereditaryPure (\r => stateQuadrance (unpackRootToEvolutionState r).stateData))
-    (observeHereditaryPure (\r => MkStepTel (stateQuadrance (unpackRootToEvolutionState r).stateData)
-                                            (rootActivePeelWork r)
-                                            (verifyRootBalancedDipoles r)))
+    (observeClosedPure (\r => stateQuadrance (unpackRootToEvolutionState r).stateData))
+    (observeClosedPure (\r => MkStepTel (stateQuadrance (unpackRootToEvolutionState r).stateData)
+                                        (rootActivePeelWork r)
+                                        (verifyRootBalancedDipoles r)))
     hereditaryEndAudit
 
 export
