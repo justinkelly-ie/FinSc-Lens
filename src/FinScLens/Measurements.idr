@@ -357,16 +357,17 @@ observeStateMoment3D ax st =
       momentMSet = weightedMomentMSet ax (scaleBox (MkBoxInt 2) (d .*. d))
   in tabulateFinBox (\i => lookupKeyHMSet (axisAtom (finToNat i)) momentMSet)
 
-||| External rotor-frame observation `actMaxelR (rotorActionMaxel g r)` on the 3D state moment (`st` untouched).
+||| External frame observation `actMaxelR (frameActionMaxel3 g x v)` on the 3D state moment (`st` untouched).
 public export
 observeRotatedMoment3D :
   Ord k =>
   AxisBasis k ->
   Maxel BoxInt (Fin 3) (Fin 3) SymForm ->
-  Box BoxInt (Fin 4) ->
+  BoxInt ->
+  Box BoxInt (Fin 3) ->
   EvolutionState k ->
   Box BoxInt (Fin 3)
-observeRotatedMoment3D ax g r st = actMaxelR (rotorActionMaxel g r) (observeStateMoment3D ax st)
+observeRotatedMoment3D ax g x v st = actMaxelR (frameActionMaxel3 g x v) (observeStateMoment3D ax st)
 
 --------------------------------------------------------------------------------
 -- 4. EMERGENT DYNAMICAL REGGE CURVATURE FROM CAUSAL `loadMaxel` PACING
