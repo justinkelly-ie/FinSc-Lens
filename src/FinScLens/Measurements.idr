@@ -376,7 +376,7 @@ observeRotatedMoment3D ax g x v st = actMaxelR (frameActionMaxel3 g x v) (observ
 ||| External intrinsic Regge vertex curvature readout on a 3-spoke star `(v0; v1, v2, v3)`:
 ||| - `rvFaceQuadreas`  : `Box BoxInt (Fin 3)` of Archimedes quadreas `A_i` (`> 0` = non-degenerate faces)
 ||| - `rvApexSpreads`   : exact rational apex spreads `s_i = A_i / (4 Q_a Q_b)` (`Proportion`)
-||| - `rvGramDet`       : exact `detSymMaxel3 (gramFromQuadrances3 ...)` (`> 0` spherical, `0` flat, `< 0` saddle)
+||| - `rvGramDet`       : exact `detSymMaxel3 (gramFromEdgeQuadrances ...)` (`> 0` spherical, `0` flat, `< 0` saddle)
 ||| - `rvNormalizedDet` : scale-free exact `Proportion` (`rvGramDet : (2 * paceScale)^6`)
 public export
 record ReggeVertexReport where
@@ -472,18 +472,16 @@ observeReggeVertexStar :
   EvolutionState k ->
   ReggeVertexReport
 observeReggeVertexStar ax p v0 v1 v2 v3 st =
-  let qEdge = opticalEdgeQuadrance ax p st.loadMaxel
-      q01   = qEdge v0 v1
-      q02   = qEdge v0 v2
-      q03   = qEdge v0 v3
-      q12   = qEdge v1 v2
-      q23   = qEdge v2 v3
-      q31   = qEdge v3 v1
-      faces = [(q01, q02, q12), (q02, q03, q23), (q03, q01, q31)]
-      quads = fromListBox [(FZ, archimedesQuadrea q01 q02 q12), (FS FZ, archimedesQuadrea q02 q03 q23), (FS (FS FZ), archimedesQuadrea q03 q01 q31)]
-      sprs  = map (\(qa, qb, qc) => spreadFromQuadrances qa qb qc) faces
-      detG  = detSymMaxel3 (gramFromQuadrances3 q01 q02 q03 q12 q23 q31)
-      b2    = 2 * opticalPaceScale p
-      b2Sq  = b2 * b2
-      b2Six = b2Sq * b2Sq * b2Sq
+  let qEdge  = opticalEdgeQuadrance ax p st.loadMaxel
+      verts  = [(FZ, v0), (FS FZ, v1), (FS (FS FZ), v2), (FS (FS (FS FZ)), v3)]
+      qEdgeM = the (Maxel BoxInt (Fin 4) (Fin 4) SymForm) $
+                 fromListMaxel [(i, j, qEdge a b) | (i, a) <- verts, (j, b) <- verts, i < j]
+      pairs  = the (List (Fin 3, Fin 3)) [(FZ, FS FZ), (FS FZ, FS (FS FZ)), (FS (FS FZ), FZ)]
+      triQ   = \i, j => (lookupMaxel FZ (FS i) qEdgeM, lookupMaxel FZ (FS j) qEdgeM, lookupMaxel (FS i) (FS j) qEdgeM)
+      quads  = fromListBox [(i, let (qa, qb, qc) = triQ i j in archimedesQuadrea qa qb qc) | (i, j) <- pairs]
+      sprs   = map (\(i, j) => let (qa, qb, qc) = triQ i j in spreadFromQuadrances qa qb qc) pairs
+      detG   = detSymMaxel3 (gramFromEdgeQuadrances qEdgeM)
+      b2     = 2 * opticalPaceScale p
+      b2Sq   = b2 * b2
+      b2Six  = b2Sq * b2Sq * b2Sq
   in MkReggeVertexReport quads sprs detG (MkProportion detG b2Six)
