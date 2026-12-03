@@ -138,6 +138,18 @@ hereditaryLab minDim =
     hereditaryEndAudit
 
 export
+bootInjectAndStep :
+  BlackBoxLab e box k ->
+  StepMode ->
+  Nat ->
+  EvolutionState k ->
+  App1 e box
+bootInjectAndStep lab mode steps seed = App1.do
+  u0 <- lab.labBoot
+  u1 <- lab.labInject seed u0
+  if steps == 0 then App1.pure1 u1 else lab.labStepSteps mode steps u1
+
+export
 runLabFieldSteps :
   BlackBoxLab e box k ->
   StepMode ->
@@ -157,9 +169,8 @@ bootInjectAndRun :
   EvolutionState k ->
   App1 {u = Any} e (EndAudit k)
 bootInjectAndRun lab mode steps seed = App1.do
-  u0 <- lab.labBoot
-  u1 <- lab.labInject seed u0
-  runLabFieldSteps lab mode steps u1
+  u2 <- bootInjectAndStep lab mode steps seed
+  lab.labEndAudit u2
 
 export
 bootInjectObserveAndClose :
@@ -170,9 +181,7 @@ bootInjectObserveAndClose :
   (EvolutionState k -> out) ->
   App1 {u = Any} e (out, EndAudit k)
 bootInjectObserveAndClose lab mode steps seed proj = App1.do
-  u0  <- lab.labBoot
-  u1  <- lab.labInject seed u0
-  u2  <- lab.labStepSteps mode steps u1
+  u2  <- bootInjectAndStep lab mode steps seed
   obs <- lab.labObserve proj u2
   let MkPureObs u3 val _ = obs
   ea  <- lab.labEndAudit u3

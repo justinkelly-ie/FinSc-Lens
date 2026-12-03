@@ -110,10 +110,7 @@ Show HorizonSpec where
 
 public export
 isBoundedHorizonTime : Time -> Bool
-isBoundedHorizonTime (StaticTime low high) = low <= high
-isBoundedHorizonTime OpenFuture            = False
-isBoundedHorizonTime BilateralTime         = False
-isBoundedHorizonTime _                     = True
+isBoundedHorizonTime t = isValidTime t && t /= OpenFuture && t /= BilateralTime
 
 ||| Sterling recognition predicate certifying a bounded, non-inverted `HorizonSpec`.
 public export

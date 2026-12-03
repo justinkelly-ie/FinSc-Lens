@@ -239,14 +239,15 @@ Show AnisotropicStressReport where
 
 public export
 inSpaceBox : {n : Nat} -> AxisBasis k -> (lo, hi : Space n) -> k -> Bool
-inSpaceBox ax lo hi pos = go Z lo hi (ax.toSiteMSet pos)
-  where
-    go : {0 m : Nat} -> Nat -> Space m -> Space m -> PureMultiset -> Bool
-    go _   []        []        _ = True
-    go idx (l :: ls) (h :: hs) s =
-      let c : SignedCoord
-          c = cast (lookupKeyHMSet (axisAtom idx) s)
-      in c >= l && c <= h && go (S idx) ls hs s
+inSpaceBox ax lo hi pos =
+  let s = ax.toSiteMSet pos
+  in foldSpaceWithFin
+       (\i, loC, ok =>
+          ok &&
+          let c : SignedCoord
+              c = cast (lookupKeyHMSet (axisAtom (finToNat i)) s)
+          in c >= loC && c <= indexSpace i hi)
+       True lo
 
 ||| Exact rational share `[coreQ : totQ]` of `quadranceOf st.polarityMaxel` localized inside `[lo..hi]`.
 public export
@@ -256,17 +257,16 @@ fieldCoreQuadranceShare ax lo hi st =
       axes   = activeAxisAtomsOf ax st.polarityMaxel
       qM     = quadranceOf st.polarityMaxel
       totQ   = sumStoredMaxel qM
-      cM     = filterMaxel (\a, b =>
-                             if a == b
-                               then inCore a
-                               else maybe False inCore (findBox (\axKey, _ => canonLinkStart (ax.axisStep axKey) a b) axes))
-                           qM
-      cTot   = sumStoredMaxel cM
+      cTot   = sumMaxelWhere (\a, b =>
+                                if a == b
+                                  then inCore a
+                                  else maybe False inCore (findBox (\axKey, _ => canonLinkStart (ax.axisStep axKey) a b) axes))
+                             qM
   in if totQ <= 0 then MkProportion 0 1 else safeAffineProp cTot totQ
 
 public export
 weightedMomentMSet : Ord k => AxisBasis k -> Box BoxInt k -> PureMultiset
-weightedMomentMSet ax wBox = flattenHMSetBox (mapBox ax.toSiteMSet wBox)
+weightedMomentMSet ax = flattenHMSetBoxWith ax.toSiteMSet
 
 public export
 bandMomentsWithPol :
@@ -325,8 +325,8 @@ loadQuadrupoleAxes : GroupCoord k => AxisBasis k -> (axA, axB : PureMultiset) ->
 loadQuadrupoleAxes ax axA axB loadM =
   let sA = ax.axisStep axA
       sB = ax.axisStep axB
-  in sumStoredMaxel (filterMaxel (\a, b => isJust (canonLinkStart sA a b)) loadM) -
-     sumStoredMaxel (filterMaxel (\a, b => isJust (canonLinkStart sB a b)) loadM)
+  in sumMaxelWhere (\a, b => isJust (canonLinkStart sA a b)) loadM -
+     sumMaxelWhere (\a, b => isJust (canonLinkStart sB a b)) loadM
 
 --------------------------------------------------------------------------------
 -- 3. PROJECTIVE PROPORTIONS, DEFLECTION SPREAD & EXTERNAL ROTOR-FRAME READOUTS
@@ -421,13 +421,11 @@ Show ReggeVertexReport where
     ", spreads=(" ++ show r.rvApexSpread12 ++ "," ++ show r.rvApexSpread23 ++ "," ++ show r.rvApexSpread31 ++ "))"
 
 ||| Dimension-polymorphic Euclidean quadrance `Q_blue(u, v) = sum_i (v_i - u_i)^2`
-||| over any `AxisBasis k` (`Space n` or `PureMultiset`), strictly via `Box` algebra.
+||| over any `AxisBasis k` (`Space n` or `PureMultiset`), strictly via `HereditaryMSet` algebra.
 public export
 siteEuclideanQuadrance : AxisBasis k -> k -> k -> BoxInt
 siteEuclideanQuadrance ax u v =
-  let (MkHMSet bU) = ax.toSiteMSet u
-      (MkHMSet bV) = ax.toSiteMSet v
-      diff         = subBox bV bU
+  let diff = subM (ax.toSiteMSet v) (ax.toSiteMSet u)
   in diff <.> diff
 
 ||| Exact Bresenham pacing tick budget (`m0 * lagDiv`, or `1` when load pacing is disabled).
@@ -491,9 +489,9 @@ observeReggeVertexStar ax p v0 v1 v2 v3 st =
       a12   = archimedesQuadrea q01 q02 q12
       a23   = archimedesQuadrea q02 q03 q23
       a31   = archimedesQuadrea q03 q01 q31
-      s12   = MkProportion a12 (4 * q01 * q02)
-      s23   = MkProportion a23 (4 * q02 * q03)
-      s31   = MkProportion a31 (4 * q03 * q01)
+      s12   = spreadFromQuadrances q01 q02 q12
+      s23   = spreadFromQuadrances q02 q03 q23
+      s31   = spreadFromQuadrances q03 q01 q31
       detG  = detSymMaxel3 (gramFromQuadrances3 q01 q02 q03 q12 q23 q31)
       b2    = 2 * opticalPaceScale p
       b2Sq  = b2 * b2
