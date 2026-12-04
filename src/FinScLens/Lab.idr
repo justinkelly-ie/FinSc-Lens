@@ -103,7 +103,7 @@ export
 hereditaryEndAudit : (1 u : ClosedBox () Configuration) -> App1 {u = Any} e (EndAudit PureMultiset)
 hereditaryEndAudit u = App1.do
   finRoot <- closeClosed0D u
-  let st = (unpackRootToEvolutionState finRoot).stateData
+  let st = snd (unpackRootToEvolutionState finRoot)
   App1.pure (mkEndAudit st (verifyRootBalancedDipoles finRoot) (abs (sumHMSet finRoot)))
 
 export
@@ -126,8 +126,8 @@ hereditaryLab minDim =
     bootHereditary0D
     injectHereditaryState
     (\mode, steps => stepHereditaryStepsWith minDim steps (canonDynamicsParams mode))
-    (\proj, u => observeClosedPure (\r => proj (unpackRootToEvolutionState r).stateData) u)
-    (observeClosedPure (\r => MkStepTel (stateQuadrance (unpackRootToEvolutionState r).stateData)
+    (\proj, u => observeClosedPure (\r => proj (snd (unpackRootToEvolutionState r))) u)
+    (observeClosedPure (\r => MkStepTel (stateQuadrance (snd (unpackRootToEvolutionState r)))
                                         (rootActivePeelWork r)
                                         (verifyRootBalancedDipoles r)))
     hereditaryEndAudit

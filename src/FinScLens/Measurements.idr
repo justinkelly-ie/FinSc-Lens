@@ -249,13 +249,14 @@ inSpaceBox ax lo hi pos =
           in c >= loC && c <= indexSpace i hi)
        True lo
 
-||| Exact rational share `[coreQ : totQ]` of `quadranceOf st.polarityBox` localized inside `[lo..hi]`.
+||| Exact rational share `[coreQ : totQ]` of `quadranceOf (polarityBox st)` localized inside `[lo..hi]`.
 public export
 fieldCoreQuadranceShare : {n : Nat} -> GroupCoord k => AxisBasis k -> (lo, hi : Space n) -> EvolutionState k -> Proportion
 fieldCoreQuadranceShare ax lo hi st =
   let inCore   = inSpaceBox ax lo hi
-      axes     = activeAxisAtomsOf ax st.polarityBox
-      (dQ, oQ) = partitionDiagOffNested (quadranceOf st.polarityBox)
+      pol      = polarityBox st
+      axes     = activeAxisAtomsOf ax pol
+      (dQ, oQ) = partitionDiagOffNested (quadranceOf pol)
       totQ     = stateQuadrance st
       cDiag    = totalMassBox (filterBox inCore (diagNested dQ))
       cOff     = foldNestedBox (\a, b, w, acc =>
@@ -286,7 +287,7 @@ bandMomentsWithPol ax axisT tLo tHi dPol =
   in (bandPol, lookupKeyHMSet (axisAtom 0) momentMSet, lookupKeyHMSet axisT momentMSet, accQPol)
 
 ||| Transverse-axis (`axisT`, `tLo <= t <= tHi`) background-subtracted excitation readout,
-||| composing `diagNested`, `offDiagNested`, `mapPruneWithKeyBox`, `flattenHMSetBox`, and `<.> (contractRNested dFluxT <+> contractLNested dFluxT)`.
+||| composing `diagNested`, `offDiagNested`, `filterNestedBox`, `flattenHMSetBox`, and `<.> (contractRNested dFluxT <+> contractLNested dFluxT)`.
 public export
 measureBandAxis :
   GroupCoord k =>
@@ -298,10 +299,10 @@ measureBandAxis :
   (workSteps : Nat) ->
   ExcitationReport
 measureBandAxis ax axisT tLo tHi st bgSt quad workSteps =
-  let dPol                       = subM st.polarityBox bgSt.polarityBox
+  let dPol                       = subM (polarityBox st) (polarityBox bgSt)
       stepT                      = ax.axisStep axisT
       (bandPol, wX, wT, accQPol) = bandMomentsWithPol ax axisT tLo tHi dPol
-      dFluxT                     = mapPruneWithKeyBox (\x, row => filterBox (\y => y == combine x stepT) row) (offDiagNested dPol)
+      dFluxT                     = filterNestedBox (\x, y => y == combine x stepT) (offDiagNested dPol)
       accFlux                    = bandPol <.> (contractRNested dFluxT <+> contractLNested dFluxT)
       probe                      = MkBandProbe (safeAffineProp wX accQPol) (safeAffineProp wT accQPol) accFlux
   in MkExcitationReport probe quad workSteps
@@ -318,8 +319,8 @@ bandsEqualInBox :
   Bool
 bandsEqualInBox ax lo hi st bgSt vacSt =
   let inBox = inSpaceBox ax lo hi
-      fltP  = mapPruneBox (filterBox inBox) . filterBox inBox
-  in fltP (subM st.polarityBox bgSt.polarityBox) == fltP vacSt.polarityBox
+      fltP  = filterNestedBox (\a, b => inBox a && inBox b)
+  in fltP (subM (polarityBox st) (polarityBox bgSt)) == fltP (polarityBox vacSt)
 
 ||| Quadrupole polarization between axes `axA` and `axB`:
 ||| `sum_{a} L(a, a + step_A) - sum_{a} L(a, a + step_B)`.
@@ -350,19 +351,19 @@ measureBandDeflectionSpread :
   (st, bgSt : EvolutionState k) ->
   Proportion
 measureBandDeflectionSpread ax axisT tLo tHi t0 st bgSt =
-  let (_, wX, wT, accQ) = bandMomentsWithPol ax axisT tLo tHi (subM st.polarityBox bgSt.polarityBox)
+  let (_, wX, wT, accQ) = bandMomentsWithPol ax axisT tLo tHi (subM (polarityBox st) (polarityBox bgSt))
       dW                = wT - t0 * accQ
-  in spreadBetween blueMetric (vec2Box 1 0) (vec2Box wX dW)
+  in spreadBetween blueMetric (fromSeqBox {n = 2} [1, 0]) (fromSeqBox {n = 2} [wX, dW])
 
 ||| Extracts the 3D quadrance-weighted spatial moment vector `(M0, M1, M2)` over `Fin 3` externally.
 public export
 observeStateMoment3D : Ord k => AxisBasis k -> EvolutionState k -> Box BoxInt (Fin 3)
 observeStateMoment3D ax st =
-  let d          = diagNested st.polarityBox
+  let d          = diagNested (polarityBox st)
       momentMSet = weightedMomentMSet ax (scaleBox (MkBoxInt 2) (d .*. d))
   in tabulateFinBox (\i => lookupKeyHMSet (axisAtom (finToNat i)) momentMSet)
 
-||| External frame observation `actNestedR (frameActionBox3 g x v)` on the 3D state moment (`st` untouched).
+||| External frame observation `actNestedR (frameActionBox g x v)` on the 3D state moment (`st` untouched).
 public export
 observeRotatedMoment3D :
   Ord k =>
@@ -372,7 +373,7 @@ observeRotatedMoment3D :
   Box BoxInt (Fin 3) ->
   EvolutionState k ->
   Box BoxInt (Fin 3)
-observeRotatedMoment3D ax g x v st = actNestedR (frameActionBox3 g x v) (observeStateMoment3D ax st)
+observeRotatedMoment3D ax g x v st = actNestedR (frameActionBox g x v) (observeStateMoment3D ax st)
 
 --------------------------------------------------------------------------------
 -- 4. EMERGENT DYNAMICAL REGGE CURVATURE FROM CAUSAL `loadBox` PACING
@@ -381,7 +382,7 @@ observeRotatedMoment3D ax g x v st = actNestedR (frameActionBox3 g x v) (observe
 ||| External intrinsic Regge vertex curvature readout on a 3-spoke star `(v0; v1, v2, v3)`:
 ||| - `rvFaceQuadreas`  : `Box BoxInt (Fin 3)` of Archimedes quadreas `A_i` (`> 0` = non-degenerate faces)
 ||| - `rvApexSpreads`   : exact rational apex spreads `s_i = A_i / (4 Q_a Q_b)` (`Proportion`)
-||| - `rvGramDet`       : exact `detSymBox3 (gramFromEdgeQuadrances ...)` (`> 0` spherical, `0` flat, `< 0` saddle)
+||| - `rvGramDet`       : exact `det (gramFromEdgeQuadrances ...)` (`> 0` spherical, `0` flat, `< 0` saddle)
 ||| - `rvNormalizedDet` : scale-free exact `Proportion` (`rvGramDet : (2 * paceScale)^6`)
 public export
 record ReggeVertexReport where
@@ -467,7 +468,7 @@ reggeStar3D ax cx cy cz r =
   , mkCoord ax [cx - r, cy, cz + r] )
 
 ||| External intrinsic Regge vertex curvature readout on any 3-spoke star `(v0; v1, v2, v3)`
-||| derived strictly from `st.loadBox` and `DynamicsParams` (`st` untouched).
+||| derived strictly from `loadBox st` and `DynamicsParams` (`st` untouched).
 public export
 observeReggeVertexStar :
   Ord k =>
@@ -477,7 +478,7 @@ observeReggeVertexStar :
   EvolutionState k ->
   ReggeVertexReport
 observeReggeVertexStar ax p v0 v1 v2 v3 st =
-  let qEdge  = opticalEdgeQuadrance ax p st.loadBox
+  let qEdge  = opticalEdgeQuadrance ax p (loadBox st)
       verts  = [(FZ, v0), (FS FZ, v1), (FS (FS FZ), v2), (FS (FS (FS FZ)), v3)]
       qEdgeM = the (Box (Box BoxInt (Fin 4)) (Fin 4)) $
                  fromListSymNested [(i, j, qEdge a b) | (i, a) <- verts, (j, b) <- verts, i < j]
@@ -485,7 +486,7 @@ observeReggeVertexStar ax p v0 v1 v2 v3 st =
       triQ   = \i, j => (lookupNestedBox FZ (FS i) qEdgeM, lookupNestedBox FZ (FS j) qEdgeM, lookupNestedBox (FS i) (FS j) qEdgeM)
       quads  = fromListBox [(i, let (qa, qb, qc) = triQ i j in archimedesQuadrea qa qb qc) | (i, j) <- pairs]
       sprs   = map (\(i, j) => let (qa, qb, qc) = triQ i j in spreadFromQuadrances qa qb qc) pairs
-      detG   = detSymBox3 (gramFromEdgeQuadrances qEdgeM)
+      detG   = det (gramFromEdgeQuadrances qEdgeM)
       b2     = 2 * opticalPaceScale p
       b2Sq   = b2 * b2
       b2Six  = b2Sq * b2Sq * b2Sq
