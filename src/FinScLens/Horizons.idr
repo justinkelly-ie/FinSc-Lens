@@ -248,7 +248,7 @@ mkPolyBoundHorizonSpec polyOrder retroDepth =
 public export
 streamGohDivisorFactors : (n : Nat) -> TimeStream OpenFuture Configuration
 streamGohDivisorFactors n =
-  let tbl = gohPsiMaxelUpTo n
+  let tbl = gohPsiBoxUpTo n
   in MkTimeStream 1 (\d =>
        if d == 0 || d > n
          then StreamDone

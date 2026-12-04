@@ -5,7 +5,7 @@
 `FinSc-Lens` sits at **Layer 3**, strictly between `FinSc-Space` and [`Finite-Science`](../Finite-Science):
 
 ```text
-FinSc-Box (Layer 1: Pure Box, HereditaryMSet, Maxel, Space n, GohBound, QuadraticTriple)
+FinSc-Box (Layer 1: Pure Nested Box, HereditaryMSet, Space n, GohBound, QuadraticTriple)
     │
     ▼
 FinSc-Space (Layer 2: Geometry.{Affine, Projective} + Dynamics)
