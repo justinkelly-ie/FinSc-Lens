@@ -203,4 +203,4 @@ bootInjectAndRunTel lab mode steps seed = App1.do
   obs <- lab.labObserve stateQuadrance u1
   let MkPureObs u2 initQ _ = obs
   (ea, maxQ, work, balOk) <- driveLabStepsTel lab mode steps u2 initQ 0 True
-  App1.pure (ea, MkQuadSummary initQ ea.eaQuad maxQ ea.eaNetSum, work, balOk)
+  App1.pure (ea, mkQuadSummary initQ ea.eaQuad maxQ ea.eaNetSum, work, balOk)

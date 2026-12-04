@@ -27,32 +27,64 @@ public export
 safeAffineProp : BoxInt -> BoxInt -> Proportion
 safeAffineProp num den = if den == 0 then MkProportion 0 1 else MkProportion num den
 
-||| Canonical quadrance and signed net-sum summary `(qsInitQ, qsFinalQ, qsMaxQ, qsNetSum)`.
+||| Channels indexing `QuadSummary`: initial, final, peak quadrances, and signed net sum.
 public export
-record QuadSummary where
-  constructor MkQuadSummary
-  qsInitQ  : BoxInt
-  qsFinalQ : BoxInt
-  qsMaxQ   : BoxInt
-  qsNetSum : BoxInt
+data QuadChannel = InitQ | FinalQ | MaxQ | NetSum
 
 public export
-Eq QuadSummary where
-  a == b = a.qsInitQ == b.qsInitQ && a.qsFinalQ == b.qsFinalQ && a.qsMaxQ == b.qsMaxQ && a.qsNetSum == b.qsNetSum
+Eq QuadChannel where
+  InitQ  == InitQ  = True
+  FinalQ == FinalQ = True
+  MaxQ   == MaxQ   = True
+  NetSum == NetSum = True
+  _      == _      = False
 
 public export
-Show QuadSummary where
-  show q = "Q=" ++ show q.qsInitQ ++ "->" ++ show q.qsFinalQ ++ ", maxQ=" ++ show q.qsMaxQ ++ ", net=" ++ show q.qsNetSum
+Ord QuadChannel where
+  compare InitQ  InitQ  = EQ
+  compare InitQ  _      = LT
+  compare FinalQ InitQ  = GT
+  compare FinalQ FinalQ = EQ
+  compare FinalQ _      = LT
+  compare MaxQ   NetSum = LT
+  compare MaxQ   MaxQ   = EQ
+  compare MaxQ   _      = GT
+  compare NetSum NetSum = EQ
+  compare NetSum _      = GT
+
+public export
+Show QuadChannel where
+  show InitQ  = "initQ"
+  show FinalQ = "finalQ"
+  show MaxQ   = "maxQ"
+  show NetSum = "net"
+
+||| Canonical quadrance and signed net-sum summary keyed over `QuadChannel`.
+||| Inherits `Eq`, `Ord`, `Show`, `Semigroup`, `Monoid`, `ZeroGroup`, and `MultisetAlgebra BoxInt`.
+public export
+QuadSummary : Type
+QuadSummary = Box BoxInt QuadChannel
+
+public export
+qsInitQ, qsFinalQ, qsMaxQ, qsNetSum : QuadSummary -> BoxInt
+qsInitQ  = lookupBox InitQ
+qsFinalQ = lookupBox FinalQ
+qsMaxQ   = lookupBox MaxQ
+qsNetSum = lookupBox NetSum
+
+public export
+mkQuadSummary : (initQ, finalQ, maxQ, netSum : BoxInt) -> QuadSummary
+mkQuadSummary i f m n = fromListBox [(InitQ, i), (FinalQ, f), (MaxQ, m), (NetSum, n)]
 
 public export
 isValidQuadSummary : QuadSummary -> Bool
-isValidQuadSummary q = isValidQuadBounds q.qsInitQ q.qsFinalQ q.qsMaxQ
+isValidQuadSummary q = isValidQuadBounds (qsInitQ q) (qsFinalQ q) (qsMaxQ q)
 
 ||| Monotonic non-increasing quadrance and exact zero-sum neutrality (`finalQ <= initQ`, `maxQ <= initQ`, `netSum == 0`).
 public export
 isConservedMonoQuad : QuadSummary -> Bool
 isConservedMonoQuad q =
-  q.qsNetSum == 0 && q.qsFinalQ <= q.qsInitQ && q.qsMaxQ <= q.qsInitQ
+  qsNetSum q == 0 && qsFinalQ q <= qsInitQ q && qsMaxQ q <= qsInitQ q
 
 ||| Transverse-band rational centroid `(probeX, probeY)` and integrated transverse flux `probeSy`.
 public export
@@ -259,11 +291,8 @@ fieldCoreQuadranceShare ax lo hi st =
       (dQ, oQ) = partitionDiagOffNested (quadranceOf pol)
       totQ     = stateQuadrance st
       cDiag    = totalMassBox (filterBox inCore (diagNested dQ))
-      cOff     = foldNestedBox (\a, b, w, acc =>
-                                  if a < b && maybe False inCore (findBox (\axKey, _ => canonLinkStart (ax.axisStep axKey) a b) axes)
-                                    then acc + w
-                                    else acc)
-                               (MkBoxInt 0) oQ
+      isCoreLk = \a, b => a < b && maybe False inCore (findBox (\axKey, _ => canonLinkStart (ax.axisStep axKey) a b) axes)
+      cOff     = totalMassBox (contractRNested (filterNestedBox isCoreLk oQ))
       cTot     = cDiag + cOff
   in if totQ <= 0 then MkProportion 0 1 else safeAffineProp cTot totQ
 
@@ -327,14 +356,10 @@ bandsEqualInBox ax lo hi st bgSt vacSt =
 public export
 loadQuadrupoleAxes : GroupCoord k => AxisBasis k -> (axA, axB : PureMultiset) -> Box (Box BoxInt k) k -> BoxInt
 loadQuadrupoleAxes ax axA axB loadM =
-  let sA = ax.axisStep axA
-      sB = ax.axisStep axB
-  in foldNestedBox (\a, b, w, acc =>
-       if a >= b
-         then acc
-         else let acc1 = if isJust (canonLinkStart sA a b) then acc + w else acc
-              in if isJust (canonLinkStart sB a b) then acc1 - w else acc1)
-       0 loadM
+  let sumL = \axK =>
+        let step = ax.axisStep axK
+        in totalMassBox (contractRNested (filterNestedBox (\a, b => a < b && isJust (canonLinkStart step a b)) loadM))
+  in sumL axA - sumL axB
 
 --------------------------------------------------------------------------------
 -- 3. PROJECTIVE PROPORTIONS, DEFLECTION SPREAD & EXTERNAL ROTOR-FRAME READOUTS
@@ -379,27 +404,27 @@ observeRotatedMoment3D ax g x v st = actNestedR (frameActionBox g x v) (observeS
 -- 4. EMERGENT DYNAMICAL REGGE CURVATURE FROM CAUSAL `loadBox` PACING
 --------------------------------------------------------------------------------
 
-||| External intrinsic Regge vertex curvature readout on a 3-spoke star `(v0; v1, v2, v3)`:
-||| - `rvFaceQuadreas`  : `Box BoxInt (Fin 3)` of Archimedes quadreas `A_i` (`> 0` = non-degenerate faces)
+||| External intrinsic Regge vertex curvature readout on an `n`-spoke star `(apex; ring)` (`n >= 3`):
+||| - `rvFaceQuadreas`  : `List BoxInt` of Archimedes quadreas `A_i` (`> 0` = non-degenerate faces)
 ||| - `rvApexSpreads`   : exact rational apex spreads `s_i = A_i / (4 Q_a Q_b)` (`Proportion`)
-||| - `rvGramDet`       : exact `det (gramFromEdgeQuadrances ...)` (`> 0` spherical, `0` flat, `< 0` saddle)
-||| - `rvNormalizedDet` : scale-free exact `Proportion` (`rvGramDet : (2 * paceScale)^6`)
+||| - `rvGramDet`       : exact `detOn ...` (`> 0` spherical, `0` flat, `< 0` saddle)
+||| - `rvNormalizedDet` : scale-free exact `Proportion` (`rvGramDet : (2 * paceScale)^(2 * n)`)
 public export
 record ReggeVertexReport where
   constructor MkReggeVertexReport
-  rvFaceQuadreas  : Box BoxInt (Fin 3)
+  rvFaceQuadreas  : List BoxInt
   rvApexSpreads   : List Proportion
   rvGramDet       : BoxInt
   rvNormalizedDet : Proportion
 
-||| Sterling recognition predicate certifying 3 strictly non-degenerate face triangles (`A_i > 0`)
+||| Sterling recognition predicate certifying `>= 3` strictly non-degenerate face triangles (`A_i > 0`)
 ||| and finite affine spread / curvature `Proportion`s (`den /= 0`).
 public export
 isValidReggeVertexReport : ReggeVertexReport -> Bool
 isValidReggeVertexReport r =
-  boxNodeCount r.rvFaceQuadreas == 3 &&
-  allBox (\_, a => a > 0) r.rvFaceQuadreas &&
-  length r.rvApexSpreads == 3 &&
+  length r.rvFaceQuadreas >= 3 &&
+  all (> 0) r.rvFaceQuadreas &&
+  length r.rvApexSpreads == length r.rvFaceQuadreas &&
   all isAffineRatio r.rvApexSpreads &&
   isAffineRatio r.rvNormalizedDet
 
@@ -447,47 +472,61 @@ opticalEdgeQuadrance ax p loadM u v =
       nFac   = base2B + c
   in nFac * nFac * siteEuclideanQuadrance ax u v
 
-||| Canonical flat 2D centroid star `(v0; v1, v2, v3)` around `c = [cx, cy]` at integer radius `r >= 1`:
+||| Canonical flat 2D centroid star `(v0; [v1, v2, v3])` around `c = [cx, cy]` at integer radius `r >= 1`:
 ||| Euclidean quadrances `(4, 5, 5; 13, 16, 13) * r^2` with `det(2G) = 0` identically.
 public export
-reggeStar2D : AxisBasis k -> (cx, cy, r : SignedCoord) -> (k, k, k, k)
+reggeStar2D : AxisBasis k -> (cx, cy, r : SignedCoord) -> (k, List k)
 reggeStar2D ax cx cy r =
   ( mkCoord ax [cx, cy]
-  , mkCoord ax [cx + r + r, cy]
-  , mkCoord ax [cx - r, cy + r + r]
-  , mkCoord ax [cx - r, cy - r - r] )
+  , [ mkCoord ax [cx + r + r, cy]
+    , mkCoord ax [cx - r, cy + r + r]
+    , mkCoord ax [cx - r, cy - r - r] ] )
 
 ||| Canonical flat 3D equilateral `120 deg` star in plane `x + y + z = const` around `c = [cx, cy, cz]`
 ||| at integer radius `r >= 1`: Euclidean quadrances `(2, 2, 2; 6, 6, 6) * r^2` with `det(2G) = 0` identically.
 public export
-reggeStar3D : AxisBasis k -> (cx, cy, cz, r : SignedCoord) -> (k, k, k, k)
+reggeStar3D : AxisBasis k -> (cx, cy, cz, r : SignedCoord) -> (k, List k)
 reggeStar3D ax cx cy cz r =
   ( mkCoord ax [cx, cy, cz]
-  , mkCoord ax [cx + r, cy - r, cz]
-  , mkCoord ax [cx, cy + r, cz - r]
-  , mkCoord ax [cx - r, cy, cz + r] )
+  , [ mkCoord ax [cx + r, cy - r, cz]
+    , mkCoord ax [cx, cy + r, cz - r]
+    , mkCoord ax [cx - r, cy, cz + r] ] )
 
-||| External intrinsic Regge vertex curvature readout on any 3-spoke star `(v0; v1, v2, v3)`
+public export
+cyclicPairs : List a -> List (a, a)
+cyclicPairs []        = []
+cyclicPairs (x :: xs) = go x (x :: xs)
+  where
+    go : a -> List a -> List (a, a)
+    go x0 [y]            = [(y, x0)]
+    go x0 (y :: z :: zs) = (y, z) :: go x0 (z :: zs)
+    go _  []             = []
+
+public export
+indexRing : Nat -> List a -> List (Nat, a)
+indexRing _ []        = []
+indexRing i (x :: xs) = (i, x) :: indexRing (S i) xs
+
+||| External intrinsic Regge vertex curvature readout on any `n`-spoke star `(v0; ring)`
 ||| derived strictly from `loadBox st` and `DynamicsParams` (`st` untouched).
 public export
 observeReggeVertexStar :
   Ord k =>
   AxisBasis k ->
   DynamicsParams ->
-  (v0, v1, v2, v3 : k) ->
+  (v0 : k) ->
+  (ring : List k) ->
   EvolutionState k ->
   ReggeVertexReport
-observeReggeVertexStar ax p v0 v1 v2 v3 st =
+observeReggeVertexStar ax p v0 ring st =
   let qEdge  = opticalEdgeQuadrance ax p (loadBox st)
-      verts  = [(FZ, v0), (FS FZ, v1), (FS (FS FZ), v2), (FS (FS (FS FZ)), v3)]
-      qEdgeM = the (Box (Box BoxInt (Fin 4)) (Fin 4)) $
-                 fromListSymNested [(i, j, qEdge a b) | (i, a) <- verts, (j, b) <- verts, i < j]
-      pairs  = the (List (Fin 3, Fin 3)) [(FZ, FS FZ), (FS FZ, FS (FS FZ)), (FS (FS FZ), FZ)]
-      triQ   = \i, j => (lookupNestedBox FZ (FS i) qEdgeM, lookupNestedBox FZ (FS j) qEdgeM, lookupNestedBox (FS i) (FS j) qEdgeM)
-      quads  = fromListBox [(i, let (qa, qb, qc) = triQ i j in archimedesQuadrea qa qb qc) | (i, j) <- pairs]
-      sprs   = map (\(i, j) => let (qa, qb, qc) = triQ i j in spreadFromQuadrances qa qb qc) pairs
-      detG   = det (gramFromEdgeQuadrances qEdgeM)
-      b2     = 2 * opticalPaceScale p
-      b2Sq   = b2 * b2
-      b2Six  = b2Sq * b2Sq * b2Sq
-  in MkReggeVertexReport quads sprs detG (MkProportion detG b2Six)
+      idxV   = indexRing 0 ring
+      gramM  = the (Box (Box BoxInt Nat) Nat) $
+                 fromListBox (map (\(i, vi) => (i, fromListBox (map (\(j, vj) => (j, qEdge v0 vi + qEdge v0 vj - qEdge vi vj)) idxV))) idxV)
+      facesQ = map (\(va, vb) => (qEdge v0 va, qEdge v0 vb, qEdge va vb)) (cyclicPairs ring)
+      quads  = map (\(qa, qb, qc) => archimedesQuadrea qa qb qc) facesQ
+      sprs   = map (\(qa, qb, qc) => spreadFromQuadrances qa qb qc) facesQ
+      detG   = detOn (map fst idxV) gramM
+      b2Sq   = let b2 = 2 * opticalPaceScale p in b2 * b2
+      b2Norm = iterateN (length ring) (* b2Sq) 1
+  in MkReggeVertexReport quads sprs detG (MkProportion detG b2Norm)

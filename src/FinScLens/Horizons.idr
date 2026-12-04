@@ -58,7 +58,9 @@ closeOutcomeText (FrozenAtHorizon _ txt _ _) = txt
 public export
 rootActivePeelWork : Configuration -> Nat
 rootActivePeelWork (MkHMSet b) =
-  let (dipoles, active) = partitionBox (\k => isJust (unpackLoadKey k) || isJust (unpackThrottleKey k)) b
+  let (dipoles, active) = partitionBox (\k => case unpackSignedWrapEntry k of
+                                                Just (_, w) => w == MkBoxInt 1 || w == MkBoxInt (-1)
+                                                Nothing     => False) b
   in totalL1Box dipoles + fastPeelWorkHMSet (MkHMSet active)
 
 ||| Total global signed sum `statePolarityNet st + stateFluxNet st` of an `EvolutionState k`.
@@ -285,11 +287,11 @@ prfQuenchRelicIdempotent = Refl
 public export
 0 prfLoadThrottleLocalizedRoundTrips :
   (let pos = mkPureCoord [-8, 7, -3]
-       kL  = mkLoadKey FinScBox.BlackRedZoom.sampleUnitPairMSet
-       kT  = mkThrottleKey FinScBox.BlackRedZoom.sampleUnitPairMSet
+       kL  = mkSignedWrapKey 1 FinScBox.BlackRedZoom.sampleUnitPairMSet
+       kT  = mkSignedWrapKey (-1) FinScBox.BlackRedZoom.sampleUnitPairMSet
        kM  = mkLocalizedKey pos FinScBox.BlackRedZoom.sampleUnitPairMSet
-   in (unpackLoadKey kL == Just FinScBox.BlackRedZoom.sampleUnitPairMSet) &&
-      (unpackThrottleKey kT == Just FinScBox.BlackRedZoom.sampleUnitPairMSet) &&
+   in (unpackSignedWrapKey 1 kL == Just FinScBox.BlackRedZoom.sampleUnitPairMSet) &&
+      (unpackSignedWrapKey (-1) kT == Just FinScBox.BlackRedZoom.sampleUnitPairMSet) &&
       (lookupLocalizedAt pos (wrapBox kM) == FinScBox.BlackRedZoom.sampleUnitPairMSet)) = True
 prfLoadThrottleLocalizedRoundTrips = Refl
 
