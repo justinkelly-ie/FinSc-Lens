@@ -1,3 +1,7 @@
+---
+title: FinSc-Lens README
+---
+
 # FinSc-Lens
 
 **Pure installable Layer-3 observer library providing non-perturbing horizons, quenched `TopologicalRelic` skeletons, projective/frame readout reductions, and the polymorphic `BlackBoxLab` harness over [`FinSc-Space`](../FinSc-Space) and [`FinSc-Box`](../FinSc-Box).**
@@ -26,9 +30,9 @@ Finite-Science (Layer 4: Top-of-Stack Application & Interface Shell)
 ## Building & Installing
 
 ```bash
-cd FinSc-Box && idris2 --build FinSc-Box.ipkg && idris2 --install FinSc-Box.ipkg
-cd ../FinSc-Space && idris2 --build FinSc-Space.ipkg && idris2 --install FinSc-Space.ipkg
-cd ../FinSc-Lens && idris2 --build FinSc-Lens.ipkg && idris2 --install FinSc-Lens.ipkg
+cd FinSc-Box && idris2 --build finsc-box.ipkg && idris2 --install finsc-box.ipkg
+cd ../FinSc-Space && idris2 --build finsc-space.ipkg && idris2 --install finsc-space.ipkg
+cd ../FinSc-Lens && idris2 --build finsc-lens.ipkg && idris2 --install finsc-lens.ipkg
 ```
 
 ## License

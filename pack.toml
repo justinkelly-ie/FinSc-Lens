@@ -1,14 +1,14 @@
 [package]
-name = "FinSc-Lens"
+name = "finsc-lens"
 version = "0.3.0"
-ipkg = "FinSc-Lens.ipkg"
+ipkg = "finsc-lens.ipkg"
 
-[custom.all.FinSc-Box]
+[custom.all.finsc-box]
 type = "local"
 path = "../FinSc-Box"
-ipkg = "FinSc-Box.ipkg"
+ipkg = "finsc-box.ipkg"
 
-[custom.all.FinSc-Space]
+[custom.all.finsc-space]
 type = "local"
 path = "../FinSc-Space"
-ipkg = "FinSc-Space.ipkg"
+ipkg = "finsc-space.ipkg"
