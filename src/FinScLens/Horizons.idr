@@ -126,33 +126,10 @@ Show UniverseErr where
   show (InvalidHorizonSpecError spec) =
     "InvalidHorizonSpecError(" ++ show spec ++ ")"
 
-||| Readout returned when probing a live black-box universe through a `HorizonSpec`.
+||| Readout `(horizonTime, retroDepth, cyclesCompleted, streamWorkUsed, freezeReason)` returned when probing a `HorizonSpec`.
 public export
-record HorizonObservationReport where
-  constructor MkHorizonObservationReport
-  horizonTime     : Time
-  retroDepth      : Nat
-  cyclesCompleted : Nat
-  streamWorkUsed  : Nat
-  freezeReason    : StreamFreezeReason
-
-public export
-Eq HorizonObservationReport where
-  a == b =
-    a.horizonTime == b.horizonTime &&
-    a.retroDepth == b.retroDepth &&
-    a.cyclesCompleted == b.cyclesCompleted &&
-    a.streamWorkUsed == b.streamWorkUsed &&
-    a.freezeReason == b.freezeReason
-
-public export
-Show HorizonObservationReport where
-  show r =
-    "HorizonObservationReport(time=" ++ show r.horizonTime ++
-    ", retro=" ++ show r.retroDepth ++
-    ", cycles=" ++ show r.cyclesCompleted ++
-    ", workUsed=" ++ show r.streamWorkUsed ++
-    ", reason=" ++ show r.freezeReason ++ ")"
+HorizonObservationReport : Type
+HorizonObservationReport = (Time, Nat, Nat, Nat, StreamFreezeReason)
 
 ||| Freezes a constant-work-per-cycle observer stream via `freezeStateStreamWith`.
 public export
@@ -165,12 +142,11 @@ observeHorizonFreeze spec workPerCycle =
           spec.budgetCap
           (\u => if workPerCycle == 0 then (StreamSkip, 0, 1) else (StreamYield u, workPerCycle, 0))
           ()
-  in MkHorizonObservationReport
-       spec.boundTime
-       spec.retroDepth
-       (if workPerCycle == 0 then 0 else relic.stepsConsumed)
-       relic.yieldsConsumed
-       relic.freezeReason
+  in ( spec.boundTime
+     , spec.retroDepth
+     , if workPerCycle == 0 then 0 else relic.stepsConsumed
+     , relic.yieldsConsumed
+     , relic.freezeReason )
 
 --------------------------------------------------------------------------------
 -- 2. SERIALIZED BOUNDARY VALIDATORS
@@ -244,7 +220,7 @@ freezeGohSpreadStream n =
 
 public export
 0 prfVacuumZeroStreamWork :
-  (FinScBox.Views.streamPeelWorkRecBox (the Configuration FinScBox.RecBox.emptyRecBox)).workSteps = 0
+  FinScBox.Views.swWorkSteps (FinScBox.Views.streamPeelWorkRecBox (the Configuration FinScBox.RecBox.emptyRecBox)) = 0
 prfVacuumZeroStreamWork = Refl
 
 public export

@@ -18,23 +18,12 @@ import FinScLens.Measurements
 --------------------------------------------------------------------------------
 
 public export
-record StepTel where
-  constructor MkStepTel
-  stQuad  : BoxInt
-  stWork  : Nat
-  stBalOk : Bool
-
-public export
-Eq StepTel where
-  a == b = a.stQuad == b.stQuad && a.stWork == b.stWork && a.stBalOk == b.stBalOk
-
-public export
-Show StepTel where
-  show t = "StepTel(Q=" ++ show t.stQuad ++ ", work=" ++ show t.stWork ++ ", balOk=" ++ show t.stBalOk ++ ")"
+StepTel : Type
+StepTel = (BoxInt, Nat, Bool)
 
 public export
 isValidStepTel : StepTel -> Bool
-isValidStepTel t = t.stQuad >= 0 && t.stBalOk
+isValidStepTel (stQuad, _, stBalOk) = stQuad >= 0 && stBalOk
 
 public export
 record EndAudit (k : Type) where
@@ -115,7 +104,7 @@ flatLab =
     injectFlatState
     (\mode, steps => stepFlatStepsWith steps (canonDynamicsParams mode))
     (\proj, u => observeClosedPure proj u)
-    (observeClosedPure (\st => MkStepTel (stateQuadrance st) (stateActiveWork st) True))
+    (observeClosedPure (\st => (stateQuadrance st, stateActiveWork st, True)))
     flatEndAudit
 
 export
@@ -127,9 +116,7 @@ hereditaryLab minDim =
     injectHereditaryState
     (\mode, steps => stepHereditaryStepsWith minDim steps (canonDynamicsParams mode))
     (\proj, u => observeClosedPure (\r => proj (rootEvolutionState r)) u)
-    (observeClosedPure (\r => MkStepTel (stateQuadrance (rootEvolutionState r))
-                                        (rootActivePeelWork r)
-                                        (verifyRootBalancedDipoles r)))
+    (observeClosedPure (\r => (stateQuadrance (rootEvolutionState r), rootActivePeelWork r, verifyRootBalancedDipoles r)))
     hereditaryEndAudit
 
 export
@@ -186,9 +173,9 @@ driveLabStepsTel lab _ Z u maxQ accWork balOk = App1.do
 driveLabStepsTel lab mode (S rem) u maxQ accWork balOk = App1.do
   u1  <- lab.labStepSteps mode 1 u
   obs <- lab.labStepTel u1
-  let MkPureObs u2 tel _ = obs
-  let nextMax = if tel.stQuad > maxQ then tel.stQuad else maxQ
-  driveLabStepsTel lab mode rem u2 nextMax (accWork + tel.stWork) (balOk && tel.stBalOk)
+  let MkPureObs u2 (stQ, stW, stBal) _ = obs
+  let nextMax = if stQ > maxQ then stQ else maxQ
+  driveLabStepsTel lab mode rem u2 nextMax (accWork + stW) (balOk && stBal)
 
 export
 bootInjectAndRunTel :

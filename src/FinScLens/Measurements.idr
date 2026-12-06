@@ -88,182 +88,80 @@ isConservedMonoQuad q =
 
 ||| Transverse-band rational centroid `(probeX, probeY)` and integrated transverse flux `probeSy`.
 public export
-record BandProbe where
-  constructor MkBandProbe
-  probeX  : Proportion
-  probeY  : Proportion
-  probeSy : BoxInt
+BandProbe : Type
+BandProbe = (Proportion, Proportion, BoxInt)
 
 public export
-Eq BandProbe where
-  a == b = a.probeX == b.probeX && a.probeY == b.probeY && a.probeSy == b.probeSy
+bpX, bpY : BandProbe -> Proportion
+bpX (x, _, _) = x
+bpY (_, y, _) = y
 
 public export
-Show BandProbe where
-  show p = "(" ++ show p.probeX ++ ", " ++ show p.probeY ++ ", Sy=" ++ show p.probeSy ++ ")"
+bpSy : BandProbe -> BoxInt
+bpSy (_, _, sy) = sy
 
 public export
 isValidBandProbe : BandProbe -> Bool
-isValidBandProbe p = isAffineRatio p.probeX && isAffineRatio p.probeY
+isValidBandProbe (x, y, _) = isAffineRatio x && isAffineRatio y
 
-||| Trajectory & quadrance readout for a localized excitation evolving under quadratic link exchanges.
+||| Trajectory & quadrance readout `(excProbe, excQuad, activeWorkSteps)`.
 public export
-record ExcitationReport where
-  constructor MkExcitationReport
-  excProbe        : BandProbe
-  excQuad         : QuadSummary
-  activeWorkSteps : Nat
+ExcitationReport : Type
+ExcitationReport = (BandProbe, QuadSummary, Nat)
 
-||| Sterling recognition predicate verifying finite affine `Proportion` centroids and quadrance bounds.
+public export
+erProbe : ExcitationReport -> BandProbe
+erProbe (p, _, _) = p
+
+public export
+erQuad : ExcitationReport -> QuadSummary
+erQuad (_, q, _) = q
+
+public export
+erWork : ExcitationReport -> Nat
+erWork (_, _, w) = w
+
 public export
 isValidExcitationReport : ExcitationReport -> Bool
-isValidExcitationReport r = isValidBandProbe r.excProbe && isValidQuadSummary r.excQuad
+isValidExcitationReport (p, q, _) = isValidBandProbe p && isValidQuadSummary q
 
+||| Self-trapping readout `(stQuad, coreShare, workSteps)`.
 public export
-Eq ExcitationReport where
-  a == b =
-    a.excProbe == b.excProbe &&
-    a.excQuad == b.excQuad &&
-    a.activeWorkSteps == b.activeWorkSteps
+SelfTrapReport : Type
+SelfTrapReport = (QuadSummary, Proportion, Nat)
 
-public export
-Show ExcitationReport where
-  show r =
-    "ExcitationReport(probe=" ++ show r.excProbe ++
-    ", " ++ show r.excQuad ++
-    ", work=" ++ show r.activeWorkSteps ++ ")"
-
-||| Readout comparing bound-dipole self-trapping under interaction load vs free linear dispersion.
-public export
-record SelfTrapReport where
-  constructor MkSelfTrapReport
-  stQuad    : QuadSummary
-  coreShare : Proportion
-  workSteps : Nat
-
-||| Sterling recognition predicate verifying unit `coreShare` in `[0, 1]` and quadrance bounds.
 public export
 isValidSelfTrapReport : SelfTrapReport -> Bool
-isValidSelfTrapReport r = isUnitShare r.coreShare && isValidQuadSummary r.stQuad
+isValidSelfTrapReport (q, share, _) = isUnitShare share && isValidQuadSummary q
 
+||| Equal-quadrance 2-body mutual deflection readout `(tbBot, tbTop, tbSingleBot, tbLinearBotSy, tbQuad)`.
 public export
-Eq SelfTrapReport where
-  a == b = a.stQuad == b.stQuad && a.coreShare == b.coreShare && a.workSteps == b.workSteps
+TwoBodyReport : Type
+TwoBodyReport = (BandProbe, BandProbe, BandProbe, BoxInt, QuadSummary)
 
-public export
-Show SelfTrapReport where
-  show r =
-    "SelfTrapReport(" ++ show r.stQuad ++
-    ", coreShare=" ++ show r.coreShare ++
-    ", work=" ++ show r.workSteps ++ ")"
-
-||| Readout for equal-quadrance 2-body mutual deflection (with zero background dipole).
-public export
-record TwoBodyReport where
-  constructor MkTwoBodyReport
-  tbBot         : BandProbe
-  tbTop         : BandProbe
-  tbSingleBot   : BandProbe
-  tbLinearBotSy : BoxInt
-  tbQuad        : QuadSummary
-
-||| Sterling recognition predicate verifying finite affine centroid `Proportion` fields and quadrance bounds.
 public export
 isValidTwoBodyReport : TwoBodyReport -> Bool
-isValidTwoBodyReport r =
-  isValidBandProbe r.tbBot &&
-  isValidBandProbe r.tbTop &&
-  isValidBandProbe r.tbSingleBot &&
-  isValidQuadSummary r.tbQuad
+isValidTwoBodyReport (bot, top, sng, _, q) =
+  isValidBandProbe bot && isValidBandProbe top && isValidBandProbe sng && isValidQuadSummary q
 
+||| Finite-speed `c = 1` causal cone readout `(spacelikeExact, earlyVacX, earlyDp, lateVacX, lateDp)`.
 public export
-Eq TwoBodyReport where
-  a == b =
-    a.tbBot == b.tbBot &&
-    a.tbTop == b.tbTop &&
-    a.tbSingleBot == b.tbSingleBot &&
-    a.tbLinearBotSy == b.tbLinearBotSy &&
-    a.tbQuad == b.tbQuad
+CausalLightConeReport : Type
+CausalLightConeReport = (Bool, Proportion, BandProbe, Proportion, BandProbe)
 
-public export
-Show TwoBodyReport where
-  show r =
-    "TwoBodyReport(dy=" ++ show (subProportion r.tbBot.probeY r.tbSingleBot.probeY) ++
-    ", bot=" ++ show r.tbBot ++ ", top=" ++ show r.tbTop ++
-    ", 1exc=" ++ show r.tbSingleBot ++ ", linSy=" ++ show r.tbLinearBotSy ++
-    ", " ++ show r.tbQuad ++ ")"
-
-||| Readout proving finite-speed `c = 1` causal cone propagation:
-||| exact zero perturbation at spacelike separation (`t = 2`) followed by deflection at `t = 18`.
-public export
-record CausalLightConeReport where
-  constructor MkCausalLightConeReport
-  clSpacelikeExact : Bool
-  clEarlyVacX      : Proportion
-  clEarlyDp        : BandProbe
-  clLateVacX       : Proportion
-  clLateDp         : BandProbe
-
-||| Sterling recognition predicate verifying finite affine cone centroid `Proportion`s (`den /= 0`).
 public export
 isValidCausalLightConeReport : CausalLightConeReport -> Bool
-isValidCausalLightConeReport r =
-  isAffineRatio r.clEarlyVacX && isAffineRatio r.clLateVacX &&
-  isValidBandProbe r.clEarlyDp && isValidBandProbe r.clLateDp
+isValidCausalLightConeReport (_, ev, ed, lv, ld) =
+  isAffineRatio ev && isAffineRatio lv && isValidBandProbe ed && isValidBandProbe ld
 
+||| Anisotropic directional load stress readout `(quadHoriz, quadVert, probeHoriz, probeVert, symLoadOk, netSum)`.
 public export
-Eq CausalLightConeReport where
-  a == b =
-    a.clSpacelikeExact == b.clSpacelikeExact &&
-    a.clEarlyVacX == b.clEarlyVacX &&
-    a.clEarlyDp == b.clEarlyDp &&
-    a.clLateVacX == b.clLateVacX &&
-    a.clLateDp == b.clLateDp
+AnisotropicStressReport : Type
+AnisotropicStressReport = (BoxInt, BoxInt, BandProbe, BandProbe, Bool, BoxInt)
 
-public export
-Show CausalLightConeReport where
-  show r =
-    "CausalLightCone(spacelikeExact=" ++ show r.clSpacelikeExact ++
-    ", t2: VacX=" ++ show r.clEarlyVacX ++ " vs Dp=" ++ show r.clEarlyDp ++
-    " -> t18: VacX=" ++ show r.clLateVacX ++ " vs Dp=" ++ show r.clLateDp ++ ")"
-
-||| Readout for anisotropic directional load stress and quadrupole polarization (`sum_X L - sum_Y L`).
-public export
-record AnisotropicStressReport where
-  constructor MkAnisotropicStressReport
-  asQuadHoriz  : BoxInt
-  asQuadVert   : BoxInt
-  asProbeHoriz : BandProbe
-  asProbeVert  : BandProbe
-  asSymLoadOk  : Bool
-  asNetSum     : BoxInt
-
-||| Sterling recognition predicate verifying finite affine probe centroid `Proportion`s (`den /= 0`).
 public export
 isValidAnisotropicStressReport : AnisotropicStressReport -> Bool
-isValidAnisotropicStressReport r =
-  isValidBandProbe r.asProbeHoriz && isValidBandProbe r.asProbeVert
-
-public export
-Eq AnisotropicStressReport where
-  a == b =
-    a.asQuadHoriz == b.asQuadHoriz &&
-    a.asQuadVert == b.asQuadVert &&
-    a.asProbeHoriz == b.asProbeHoriz &&
-    a.asProbeVert == b.asProbeVert &&
-    a.asSymLoadOk == b.asSymLoadOk &&
-    a.asNetSum == b.asNetSum
-
-public export
-Show AnisotropicStressReport where
-  show r =
-    "AnisotropicStress(Q_H=" ++ show r.asQuadHoriz ++
-    ", Q_V=" ++ show r.asQuadVert ++
-    ", probeH=" ++ show r.asProbeHoriz ++
-    ", probeV=" ++ show r.asProbeVert ++
-    ", dX=" ++ show (subProportion r.asProbeHoriz.probeX r.asProbeVert.probeX) ++
-    ", sym=" ++ show r.asSymLoadOk ++
-    ", net=" ++ show r.asNetSum ++ ")"
+isValidAnisotropicStressReport (_, _, pH, pV, _, _) = isValidBandProbe pH && isValidBandProbe pV
 
 --------------------------------------------------------------------------------
 -- 2. EXTERNAL SPATIAL MOMENTS, CORE QUADRANCE & LOAD QUADRUPOLE REDUCTIONS
@@ -333,8 +231,8 @@ measureBandAxis ax axisT tLo tHi st bgSt quad workSteps =
       (bandPol, wX, wT, accQPol) = bandMomentsWithPol ax axisT tLo tHi dPol
       dFluxT                     = filterNestedBox (\x, y => y == combine x stepT) (offDiagNested dPol)
       accFlux                    = bandPol <.> (contractRNested dFluxT <+> contractLNested dFluxT)
-      probe                      = MkBandProbe (safeAffineProp wX accQPol) (safeAffineProp wT accQPol) accFlux
-  in MkExcitationReport probe quad workSteps
+      probe                      = (safeAffineProp wX accQPol, safeAffineProp wT accQPol, accFlux)
+  in (probe, quad, workSteps)
 
 ||| Bit-for-bit check that `(st - bgSt)` matches `vacSt` identically on every polarity entry
 ||| inside the hyperbox `[lo..hi]` (confirming zero action-at-a-distance outside the `c = 1` cone).
