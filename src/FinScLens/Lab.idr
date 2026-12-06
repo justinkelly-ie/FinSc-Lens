@@ -4,7 +4,7 @@ import Control.App
 import FinScBox.BoxInt
 import FinScBox.Interfaces
 import FinScBox.Box
-import FinScBox.HereditaryMSet
+import FinScBox.RecBox
 import FinScBox.Lenses
 import FinScBox.BlackRedZoom
 import FinScSpace
@@ -100,11 +100,11 @@ flatEndAudit u = App1.do
   App1.pure (mkEndAudit st True (abs (stateNetSum st)))
 
 export
-hereditaryEndAudit : (1 u : ClosedBox () Configuration) -> App1 {u = Any} e (EndAudit PureMultiset)
+hereditaryEndAudit : (1 u : ClosedBox () Configuration) -> App1 {u = Any} e (EndAudit (RecBox BoxInt))
 hereditaryEndAudit u = App1.do
   finRoot <- closeClosed0D u
   let st = rootEvolutionState finRoot
-  App1.pure (mkEndAudit st (verifyRootBalancedDipoles finRoot) (abs (sumHMSet finRoot)))
+  App1.pure (mkEndAudit st (verifyRootBalancedDipoles finRoot) (abs (totalMassRecBox finRoot)))
 
 export
 flatLab : {n : Nat} -> BlackBoxLab e (ClosedBox (AxisBasis (Space n)) (EvolutionState (Space n))) (Space n)
@@ -119,10 +119,10 @@ flatLab =
     flatEndAudit
 
 export
-hereditaryLab : (minDim : Nat) -> BlackBoxLab e (ClosedBox () Configuration) PureMultiset
+hereditaryLab : (minDim : Nat) -> BlackBoxLab e (ClosedBox () Configuration) (RecBox BoxInt)
 hereditaryLab minDim =
   MkBlackBoxLab
-    (pureMSetBasis minDim)
+    (recBoxBasis minDim)
     bootHereditary0D
     injectHereditaryState
     (\mode, steps => stepHereditaryStepsWith minDim steps (canonDynamicsParams mode))

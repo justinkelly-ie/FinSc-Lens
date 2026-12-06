@@ -3,7 +3,7 @@ module FinScLens.Measurements
 import FinScBox.BoxInt
 import FinScBox.Interfaces
 import FinScBox.Box
-import FinScBox.HereditaryMSet
+import FinScBox.RecBox
 import FinScSpace
 import FinScLens.Horizons
 
@@ -272,12 +272,12 @@ Show AnisotropicStressReport where
 public export
 inSpaceBox : {n : Nat} -> AxisBasis k -> (lo, hi : Space n) -> k -> Bool
 inSpaceBox ax lo hi pos =
-  let s = ax.toSiteMSet pos
+  let s = ax.toSiteRecBox pos
   in foldSpaceWithFin
        (\i, loC, ok =>
           ok &&
           let c : SignedCoord
-              c = cast (lookupKeyHMSet (axisAtom (finToNat i)) s)
+              c = cast (lookupRecBox (axisAtom (finToNat i)) s)
           in c >= loC && c <= indexSpace i hi)
        True lo
 
@@ -297,14 +297,14 @@ fieldCoreQuadranceShare ax lo hi st =
   in if totQ <= 0 then MkProportion 0 1 else safeAffineProp cTot totQ
 
 public export
-weightedMomentMSet : Ord k => AxisBasis k -> Box BoxInt k -> PureMultiset
-weightedMomentMSet ax = flattenHMSetBoxWith ax.toSiteMSet
+weightedMomentMSet : Ord k => AxisBasis k -> Box BoxInt k -> RecBox BoxInt
+weightedMomentMSet ax = flattenRecBoxWith ax.toSiteRecBox
 
 public export
 bandMomentsWithPol :
   GroupCoord k =>
   AxisBasis k ->
-  (axisT : PureMultiset) ->
+  (axisT : (RecBox BoxInt)) ->
   (tLo, tHi : BoxInt) ->
   Box (Box BoxInt k) k ->
   (Box BoxInt k, BoxInt, BoxInt, BoxInt)
@@ -313,15 +313,15 @@ bandMomentsWithPol ax axisT tLo tHi dPol =
       qpBox      = bandPol .*. bandPol
       accQPol    = totalMassBox qpBox
       momentMSet = weightedMomentMSet ax qpBox
-  in (bandPol, lookupKeyHMSet (axisAtom 0) momentMSet, lookupKeyHMSet axisT momentMSet, accQPol)
+  in (bandPol, lookupRecBox (axisAtom 0) momentMSet, lookupRecBox axisT momentMSet, accQPol)
 
 ||| Transverse-axis (`axisT`, `tLo <= t <= tHi`) background-subtracted excitation readout,
-||| composing `diagNested`, `offDiagNested`, `filterNestedBox`, `flattenHMSetBox`, and `<.> (contractRNested dFluxT <+> contractLNested dFluxT)`.
+||| composing `diagNested`, `offDiagNested`, `filterNestedBox`, `flattenRecBox`, and `<.> (contractRNested dFluxT <+> contractLNested dFluxT)`.
 public export
 measureBandAxis :
   GroupCoord k =>
   AxisBasis k ->
-  (axisT : PureMultiset) ->
+  (axisT : (RecBox BoxInt)) ->
   (tLo, tHi : BoxInt) ->
   (st, bgSt : EvolutionState k) ->
   QuadSummary ->
@@ -354,7 +354,7 @@ bandsEqualInBox ax lo hi st bgSt vacSt =
 ||| Quadrupole polarization between axes `axA` and `axB`:
 ||| `sum_{a} L(a, a + step_A) - sum_{a} L(a, a + step_B)`.
 public export
-loadQuadrupoleAxes : GroupCoord k => AxisBasis k -> (axA, axB : PureMultiset) -> Box (Box BoxInt k) k -> BoxInt
+loadQuadrupoleAxes : GroupCoord k => AxisBasis k -> (axA, axB : (RecBox BoxInt)) -> Box (Box BoxInt k) k -> BoxInt
 loadQuadrupoleAxes ax axA axB loadM =
   let sumL = \axK =>
         let step = ax.axisStep axK
@@ -370,7 +370,7 @@ public export
 measureBandDeflectionSpread :
   GroupCoord k =>
   AxisBasis k ->
-  (axisT : PureMultiset) ->
+  (axisT : (RecBox BoxInt)) ->
   (tLo, tHi : BoxInt) ->
   (t0 : BoxInt) ->
   (st, bgSt : EvolutionState k) ->
@@ -386,7 +386,7 @@ observeStateMoment3D : Ord k => AxisBasis k -> EvolutionState k -> Box BoxInt (F
 observeStateMoment3D ax st =
   let d          = diagNested (polarityBox st)
       momentMSet = weightedMomentMSet ax (scaleBox (MkBoxInt 2) (d .*. d))
-  in tabulateFinBox (\i => lookupKeyHMSet (axisAtom (finToNat i)) momentMSet)
+  in tabulateFinBox (\i => lookupRecBox (axisAtom (finToNat i)) momentMSet)
 
 ||| External frame observation `actNestedR (frameActionBox g x v)` on the 3D state moment (`st` untouched).
 public export
@@ -445,11 +445,11 @@ Show ReggeVertexReport where
     ", spreads=" ++ show r.rvApexSpreads ++ ")"
 
 ||| Dimension-polymorphic Euclidean quadrance `Q_blue(u, v) = sum_i (v_i - u_i)^2`
-||| over any `AxisBasis k` (`Space n` or `PureMultiset`), strictly via `HereditaryMSet` algebra.
+||| over any `AxisBasis k` (`Space n` or `(RecBox BoxInt)`), strictly via `RecBox` algebra.
 public export
 siteEuclideanQuadrance : AxisBasis k -> k -> k -> BoxInt
 siteEuclideanQuadrance ax u v =
-  let diff = subM (ax.toSiteMSet v) (ax.toSiteMSet u)
+  let diff = subM (ax.toSiteRecBox v) (ax.toSiteRecBox u)
   in diff <.> diff
 
 ||| Exact Bresenham pacing tick budget (`m0 * lagDiv`, or `1` when load pacing is disabled).

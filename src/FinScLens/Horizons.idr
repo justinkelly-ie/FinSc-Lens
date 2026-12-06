@@ -4,7 +4,9 @@ import Control.App
 import FinScBox.BoxInt
 import FinScBox.Interfaces
 import FinScBox.Box
-import FinScBox.HereditaryMSet
+import FinScBox.RecBox
+import FinScBox.TimeStream
+import FinScBox.SpreadPoly
 import FinScBox.Views
 import FinScBox.QuadraticExchange
 import FinScBox.MultisetCodec
@@ -20,7 +22,7 @@ import FinScSpace
 ||| Quenched unsigned `MultisetBit` skeleton observed after `GohBound` exhaustion.
 public export
 TopologicalRelic : Type
-TopologicalRelic = HereditaryMSet MultisetBit
+TopologicalRelic = RecBox MultisetBit
 
 ||| Observer classification of a quenched final state after closing an `App1` universe handle.
 public export
@@ -69,7 +71,7 @@ classifyFlatClose state =
 public export
 classifyHereditaryClose : Configuration -> CloseOutcome
 classifyHereditaryClose root =
-  mkCloseOutcome (isEmptyHMSet root) (rootActivePeelWork root) (sumHMSet root) (renderPureMultiset root)
+  mkCloseOutcome (isEmptyRecBox root) (rootActivePeelWork root) (totalMassRecBox root) (renderRecBox root)
 
 ||| External observation horizon (`Observer = Time` cutoff + UV zoom depth).
 public export
@@ -178,9 +180,9 @@ observeHorizonFreeze spec workPerCycle =
 export
 validateAndDecodeSetting :
   Has [Exception UniverseErr] e =>
-  String -> App e (Subset Configuration (\m => isCanonicalHMSet m = True))
+  String -> App e (Subset Configuration (\m => isCanonicalRecBox m = True))
 validateAndDecodeSetting txt =
-  case decodeCanonicalMultiset txt of
+  case decodeCanonicalRecBox txt of
     Just sub => pure sub
     Nothing  => throw (InvalidMultisetTextError txt)
 
@@ -221,18 +223,18 @@ requireValidHorizon = requireBy isValidHorizonSpec InvalidHorizonSpecError
 -- 3. POLYNUMBER HORIZON CUTOFFS & GOH SPREAD STREAM FREEZE-OUT
 --------------------------------------------------------------------------------
 
-||| Derives an observer `HorizonSpec` intrinsically from `selfBoundOfHMSet (spreadZHMSet polyOrder)`.
+||| Derives an observer `HorizonSpec` intrinsically from `selfBoundOfRecBox (spreadZ polyOrder)`.
 public export
 mkPolyBoundHorizonSpec : (polyOrder, retroDepth : Nat) -> HorizonSpec
 mkPolyBoundHorizonSpec polyOrder retroDepth =
-  let (_, stepBudget) = selfBoundOfHMSet (spreadZHMSet polyOrder)
+  let (_, stepBudget) = selfBoundOfRecBox (spreadZ polyOrder)
   in MkHorizonSpec (BoundedTime stepBudget) retroDepth stepBudget
 
-||| Freezes `streamGohDivisorFactors n` via Cauchy multiplication (`*`) under `selfBoundOfHMSet (spreadZHMSet n)`.
+||| Freezes `streamGohDivisorFactors n` via Cauchy multiplication (`*`) under `selfBoundOfRecBox (spreadZ n)`.
 public export
 freezeGohSpreadStream : (n : Nat) -> (Configuration, Nat, Nat, Nat, StreamFreezeReason)
 freezeGohSpreadStream n =
-  let (MkAnyGohBound _ yBound, sBudget) = selfBoundOfHMSet (spreadZHMSet n)
+  let (MkAnyGohBound _ yBound, sBudget) = selfBoundOfRecBox (spreadZ n)
       relic = freezeTimeStreamWith 0 yBound sBudget (*) 1 (streamGohDivisorFactors n)
   in (relic.relicState, yBound.boundSteps, relic.yieldsConsumed, relic.stepsConsumed, relic.freezeReason)
 
@@ -242,16 +244,16 @@ freezeGohSpreadStream n =
 
 public export
 0 prfVacuumZeroStreamWork :
-  (FinScBox.Views.streamPeelWorkHMSet (the Configuration FinScBox.HereditaryMSet.emptyHMSet)).workSteps = 0
+  (FinScBox.Views.streamPeelWorkRecBox (the Configuration FinScBox.RecBox.emptyRecBox)).workSteps = 0
 prfVacuumZeroStreamWork = Refl
 
 public export
 0 prfQuenchRelicIdempotent :
   (let r0 : TopologicalRelic
-       r0 = FinScBox.HereditaryMSet.castSupportHMSet FinScBox.BlackRedZoom.sampleUnitPairMSet
+       r0 = FinScBox.RecBox.castSupportRecBox FinScBox.BlackRedZoom.sampleUnitPairRecBox
        c0 : Configuration
-       c0 = FinScBox.HereditaryMSet.castSupportHMSet r0
-   in the TopologicalRelic (FinScBox.HereditaryMSet.castSupportHMSet c0) == r0) = True
+       c0 = FinScBox.RecBox.castSupportRecBox r0
+   in the TopologicalRelic (FinScBox.RecBox.castSupportRecBox c0) == r0) = True
 prfQuenchRelicIdempotent = Refl
 
 public export
@@ -262,8 +264,8 @@ public export
        MkQuadraticTriple _ b4 _  = FinScBox.QuadraticExchange.pythPowerTriple 4 (MkBoxInt 28)
        num                       = 4 * b1 * b1
        den                       = r1 * r1
-   in (evalHomogPolyHMSet 1 (spreadZHMSet 1) num den == 4 * b1 * b1) &&
-      (evalHomogPolyHMSet 2 (spreadZHMSet 2) num den == 4 * b2 * b2) &&
-      (evalHomogPolyHMSet 3 (spreadZHMSet 3) num den == 4 * b3 * b3) &&
-      (evalHomogPolyHMSet 4 (spreadZHMSet 4) num den == 4 * b4 * b4)) = True
+   in (evalHomogPoly 1 (spreadZ 1) num den == 4 * b1 * b1) &&
+      (evalHomogPoly 2 (spreadZ 2) num den == 4 * b2 * b2) &&
+      (evalHomogPoly 3 (spreadZ 3) num den == 4 * b3 * b3) &&
+      (evalHomogPoly 4 (spreadZ 4) num den == 4 * b4 * b4)) = True
 prfPythPowerMatchesSpreadZ28 = Refl
