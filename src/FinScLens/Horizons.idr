@@ -90,14 +90,11 @@ Show HorizonSpec where
     ", retro=" ++ show h.retroDepth ++
     ", budget=" ++ show h.budgetCap ++ ")"
 
-public export
-isBoundedHorizonTime : Time -> Bool
-isBoundedHorizonTime t = isValidTime t && t /= OpenFuture && t /= BilateralTime
-
 ||| Sterling recognition predicate certifying a bounded, non-inverted `HorizonSpec`.
 public export
 isValidHorizonSpec : HorizonSpec -> Bool
-isValidHorizonSpec h = isBoundedHorizonTime h.boundTime
+isValidHorizonSpec h =
+  isValidTime h.boundTime && h.boundTime /= OpenFuture && h.boundTime /= BilateralTime
 
 ||| Typed boundary exceptions raised in the outer `App` observer shell (`MayThrow`)
 ||| while the inner `App1` universe remains strictly blind and `NoThrow` (`Usage = One`).
