@@ -297,8 +297,8 @@ fieldCoreQuadranceShare ax lo hi st =
   in if totQ <= 0 then MkProportion 0 1 else safeAffineProp cTot totQ
 
 public export
-weightedMomentMSet : Ord k => AxisBasis k -> Box BoxInt k -> RecBox BoxInt
-weightedMomentMSet ax = flattenRecBoxWith ax.toSiteRecBox
+weightedMomentRecBox : Ord k => AxisBasis k -> Box BoxInt k -> RecBox BoxInt
+weightedMomentRecBox ax = flattenRecBoxWith ax.toSiteRecBox
 
 public export
 bandMomentsWithPol :
@@ -309,11 +309,11 @@ bandMomentsWithPol :
   Box (Box BoxInt k) k ->
   (Box BoxInt k, BoxInt, BoxInt, BoxInt)
 bandMomentsWithPol ax axisT tLo tHi dPol =
-  let bandPol    = filterBox (\a => let t = coordAlong ax axisT a in t >= tLo && t <= tHi) (diagNested dPol)
-      qpBox      = bandPol .*. bandPol
-      accQPol    = totalMassBox qpBox
-      momentMSet = weightedMomentMSet ax qpBox
-  in (bandPol, lookupRecBox (axisAtom 0) momentMSet, lookupRecBox axisT momentMSet, accQPol)
+  let bandPol      = filterBox (\a => let t = coordAlong ax axisT a in t >= tLo && t <= tHi) (diagNested dPol)
+      qpBox        = bandPol .*. bandPol
+      accQPol      = totalMassBox qpBox
+      momentRecBox = weightedMomentRecBox ax qpBox
+  in (bandPol, lookupRecBox (axisAtom 0) momentRecBox, lookupRecBox axisT momentRecBox, accQPol)
 
 ||| Transverse-axis (`axisT`, `tLo <= t <= tHi`) background-subtracted excitation readout,
 ||| composing `diagNested`, `offDiagNested`, `filterNestedBox`, `flattenRecBox`, and `<.> (contractRNested dFluxT <+> contractLNested dFluxT)`.
@@ -384,9 +384,9 @@ measureBandDeflectionSpread ax axisT tLo tHi t0 st bgSt =
 public export
 observeStateMoment3D : Ord k => AxisBasis k -> EvolutionState k -> Box BoxInt (Fin 3)
 observeStateMoment3D ax st =
-  let d          = diagNested (polarityBox st)
-      momentMSet = weightedMomentMSet ax (scaleBox (MkBoxInt 2) (d .*. d))
-  in tabulateFinBox (\i => lookupRecBox (axisAtom (finToNat i)) momentMSet)
+  let d            = diagNested (polarityBox st)
+      momentRecBox = weightedMomentRecBox ax (scaleBox (MkBoxInt 2) (d .*. d))
+  in tabulateFinBox (\i => lookupRecBox (axisAtom (finToNat i)) momentRecBox)
 
 ||| External frame observation `actNestedR (frameActionBox g x v)` on the 3D state moment (`st` untouched).
 public export
@@ -404,45 +404,50 @@ observeRotatedMoment3D ax g x v st = actNestedR (frameActionBox g x v) (observeS
 -- 4. EMERGENT DYNAMICAL REGGE CURVATURE FROM CAUSAL `loadBox` PACING
 --------------------------------------------------------------------------------
 
-||| External intrinsic Regge vertex curvature readout on an `n`-spoke star `(apex; ring)` (`n >= 3`):
-||| - `rvFaceQuadreas`  : `List BoxInt` of Archimedes quadreas `A_i` (`> 0` = non-degenerate faces)
-||| - `rvApexSpreads`   : exact rational apex spreads `s_i = A_i / (4 Q_a Q_b)` (`Proportion`)
-||| - `rvGramDet`       : exact `detOn ...` (`> 0` spherical, `0` flat, `< 0` saddle)
-||| - `rvNormalizedDet` : scale-free exact `Proportion` (`rvGramDet : (2 * paceScale)^(2 * n)`)
+||| External intrinsic Regge vertex curvature readout on an `m`-spoke star `(apex; spokeAt)` (`m >= 3`):
+||| - `rvFaceQuadreas`  : `Box BoxInt (Fin m)` of Archimedes quadreas `A_i` (`> 0` = non-degenerate faces)
+||| - `rvFaceDenoms`    : `Box BoxInt (Fin m)` of spread denominators `4 * Q_a * Q_b` (`> 0`)
+||| - `rvGramDet`       : exact `det gramM` (`> 0` spherical, `0` flat, `< 0` saddle)
+||| - `rvNormalizedDet` : scale-free exact `Proportion` (`rvGramDet : (2 * paceScale)^(2 * m)`)
 public export
-record ReggeVertexReport where
+record ReggeVertexReport (m : Nat) where
   constructor MkReggeVertexReport
-  rvFaceQuadreas  : List BoxInt
-  rvApexSpreads   : List Proportion
+  rvFaceQuadreas  : Box BoxInt (Fin m)
+  rvFaceDenoms    : Box BoxInt (Fin m)
   rvGramDet       : BoxInt
   rvNormalizedDet : Proportion
 
-||| Sterling recognition predicate certifying `>= 3` strictly non-degenerate face triangles (`A_i > 0`)
-||| and finite affine spread / curvature `Proportion`s (`den /= 0`).
 public export
-isValidReggeVertexReport : ReggeVertexReport -> Bool
-isValidReggeVertexReport r =
-  length r.rvFaceQuadreas >= 3 &&
-  all (> 0) r.rvFaceQuadreas &&
-  length r.rvApexSpreads == length r.rvFaceQuadreas &&
-  all isAffineRatio r.rvApexSpreads &&
+apexSpreadAt : Fin m -> ReggeVertexReport m -> Proportion
+apexSpreadAt i r = MkProportion (lookupBox i r.rvFaceQuadreas) (lookupBox i r.rvFaceDenoms)
+
+||| Sterling recognition predicate certifying `>= 3` strictly non-degenerate face triangles (`A_i > 0`, `4 Q_a Q_b > 0`)
+||| and finite affine curvature `Proportion` (`den /= 0`).
+public export
+isValidReggeVertexReport : {m : Nat} -> ReggeVertexReport m -> Bool
+isValidReggeVertexReport {m} r =
+  m >= 3 &&
+  boxNonZeroCount r.rvFaceQuadreas == m &&
+  allBox (\_, a => a > 0) r.rvFaceQuadreas &&
+  boxNonZeroCount r.rvFaceDenoms == m &&
+  allBox (\_, d => d > 0) r.rvFaceDenoms &&
   isAffineRatio r.rvNormalizedDet
 
 public export
-Eq ReggeVertexReport where
+Eq (ReggeVertexReport m) where
   a == b =
     a.rvFaceQuadreas == b.rvFaceQuadreas &&
-    a.rvApexSpreads == b.rvApexSpreads &&
+    a.rvFaceDenoms == b.rvFaceDenoms &&
     a.rvGramDet == b.rvGramDet &&
     a.rvNormalizedDet == b.rvNormalizedDet
 
 public export
-Show ReggeVertexReport where
+Show (ReggeVertexReport m) where
   show r =
     "ReggeVertexReport(det=" ++ show r.rvGramDet ++
     ", normDet=" ++ show r.rvNormalizedDet ++
     ", faces=" ++ show r.rvFaceQuadreas ++
-    ", spreads=" ++ show r.rvApexSpreads ++ ")"
+    ", denoms=" ++ show r.rvFaceDenoms ++ ")"
 
 ||| Dimension-polymorphic Euclidean quadrance `Q_blue(u, v) = sum_i (v_i - u_i)^2`
 ||| over any `AxisBasis k` (`Space n` or `(RecBox BoxInt)`), strictly via `RecBox` algebra.
@@ -472,61 +477,58 @@ opticalEdgeQuadrance ax p loadM u v =
       nFac   = base2B + c
   in nFac * nFac * siteEuclideanQuadrance ax u v
 
-||| Canonical flat 2D centroid star `(v0; [v1, v2, v3])` around `c = [cx, cy]` at integer radius `r >= 1`:
+||| Canonical flat 2D centroid star `(v0, spokeAt)` around `c = [cx, cy]` at integer radius `r >= 1`:
 ||| Euclidean quadrances `(4, 5, 5; 13, 16, 13) * r^2` with `det(2G) = 0` identically.
 public export
-reggeStar2D : AxisBasis k -> (cx, cy, r : SignedCoord) -> (k, List k)
+reggeStar2D : AxisBasis k -> (cx, cy, r : SignedCoord) -> (k, Fin 3 -> k)
 reggeStar2D ax cx cy r =
   ( mkCoord ax [cx, cy]
-  , [ mkCoord ax [cx + r + r, cy]
-    , mkCoord ax [cx - r, cy + r + r]
-    , mkCoord ax [cx - r, cy - r - r] ] )
+  , \case
+      FZ        => mkCoord ax [cx + r + r, cy]
+      FS FZ     => mkCoord ax [cx - r, cy + r + r]
+      FS (FS _) => mkCoord ax [cx - r, cy - r - r] )
 
 ||| Canonical flat 3D equilateral `120 deg` star in plane `x + y + z = const` around `c = [cx, cy, cz]`
 ||| at integer radius `r >= 1`: Euclidean quadrances `(2, 2, 2; 6, 6, 6) * r^2` with `det(2G) = 0` identically.
 public export
-reggeStar3D : AxisBasis k -> (cx, cy, cz, r : SignedCoord) -> (k, List k)
+reggeStar3D : AxisBasis k -> (cx, cy, cz, r : SignedCoord) -> (k, Fin 3 -> k)
 reggeStar3D ax cx cy cz r =
   ( mkCoord ax [cx, cy, cz]
-  , [ mkCoord ax [cx + r, cy - r, cz]
-    , mkCoord ax [cx, cy + r, cz - r]
-    , mkCoord ax [cx - r, cy, cz + r] ] )
+  , \case
+      FZ        => mkCoord ax [cx + r, cy - r, cz]
+      FS FZ     => mkCoord ax [cx, cy + r, cz - r]
+      FS (FS _) => mkCoord ax [cx - r, cy, cz + r] )
 
-public export
-cyclicPairs : List a -> List (a, a)
-cyclicPairs []        = []
-cyclicPairs (x :: xs) = go x (x :: xs)
-  where
-    go : a -> List a -> List (a, a)
-    go x0 [y]            = [(y, x0)]
-    go x0 (y :: z :: zs) = (y, z) :: go x0 (z :: zs)
-    go _  []             = []
-
-public export
-indexRing : Nat -> List a -> List (Nat, a)
-indexRing _ []        = []
-indexRing i (x :: xs) = (i, x) :: indexRing (S i) xs
-
-||| External intrinsic Regge vertex curvature readout on any `n`-spoke star `(v0; ring)`
+||| External intrinsic Regge vertex curvature readout on any `(S m)`-spoke star `(v0, spokeAt)`
 ||| derived strictly from `loadBox st` and `DynamicsParams` (`st` untouched).
 public export
 observeReggeVertexStar :
+  {m : Nat} ->
   Ord k =>
   AxisBasis k ->
   DynamicsParams ->
   (v0 : k) ->
-  (ring : List k) ->
+  (spokeAt : Fin (S m) -> k) ->
   EvolutionState k ->
-  ReggeVertexReport
-observeReggeVertexStar ax p v0 ring st =
+  ReggeVertexReport (S m)
+observeReggeVertexStar {m} ax p v0 spokeAt st =
   let qEdge  = opticalEdgeQuadrance ax p (loadBox st)
-      idxV   = indexRing 0 ring
-      gramM  = the (Box (Box BoxInt Nat) Nat) $
-                 fromListBox (map (\(i, vi) => (i, fromListBox (map (\(j, vj) => (j, qEdge v0 vi + qEdge v0 vj - qEdge vi vj)) idxV))) idxV)
-      facesQ = map (\(va, vb) => (qEdge v0 va, qEdge v0 vb, qEdge va vb)) (cyclicPairs ring)
-      quads  = map (\(qa, qb, qc) => archimedesQuadrea qa qb qc) facesQ
-      sprs   = map (\(qa, qb, qc) => spreadFromQuadrances qa qb qc) facesQ
-      detG   = detOn (map fst idxV) gramM
+      gramM  = tabulateFinBox (\i => tabulateFinBox (\j => qEdge v0 (spokeAt i) + qEdge v0 (spokeAt j) - qEdge (spokeAt i) (spokeAt j)))
+      faceAt = \i =>
+        let va = spokeAt i
+            vb = spokeAt (nextFin i)
+        in (qEdge v0 va, qEdge v0 vb, qEdge va vb)
+      quads  = tabulateFinBox (\i => let (qa, qb, qc) = faceAt i in archimedesQuadrea qa qb qc)
+      denoms = tabulateFinBox (\i => let (qa, qb, _)  = faceAt i in 4 * qa * qb)
+      detG   = det gramM
       b2Sq   = let b2 = 2 * opticalPaceScale p in b2 * b2
-      b2Norm = iterateN (length ring) (* b2Sq) 1
-  in MkReggeVertexReport quads sprs detG (MkProportion detG b2Norm)
+      b2Norm = iterateN (S m) (* b2Sq) 1
+  in MkReggeVertexReport quads denoms detG (MkProportion detG b2Norm)
+  where
+    nextFin : {r : Nat} -> Fin (S r) -> Fin (S r)
+    nextFin {r = Z}   FZ     = FZ
+    nextFin {r = S _} FZ     = FS FZ
+    nextFin {r = S w} (FS i) =
+      case nextFin {r = w} i of
+        FZ   => FZ
+        FS j => FS (FS j)
