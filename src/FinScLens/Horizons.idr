@@ -53,21 +53,6 @@ closeOutcomeText : CloseOutcome -> String
 closeOutcomeText CleanVacuumCollapse         = "[]"
 closeOutcomeText (FrozenAtHorizon _ txt _ _) = txt
 
-||| Counts active streaming peel work on `root : Configuration`:
-||| causal load dipoles and throttle dipoles charge ONLY their outer boundary quanta (`1` per pole).
-public export
-rootActivePeelWork : Configuration -> Nat
-rootActivePeelWork (MkHMSet b) =
-  let (dipoles, active) = partitionBox (\k => case unpackSignedWrapEntry k of
-                                                Just (_, w) => w == MkBoxInt 1 || w == MkBoxInt (-1)
-                                                Nothing     => False) b
-  in totalL1Box dipoles + fastPeelWorkHMSet (MkHMSet active)
-
-||| Total global signed sum `statePolarityNet st + stateFluxNet st` of an `EvolutionState k`.
-public export
-stateNetSum : Ord k => EvolutionState k -> BoxInt
-stateNetSum st = statePolarityNet st + stateFluxNet st
-
 public export
 mkCloseOutcome : (isEmpty : Bool) -> (work : Nat) -> (net : BoxInt) -> (txt : String) -> CloseOutcome
 mkCloseOutcome True  _    _   _   = CleanVacuumCollapse
@@ -246,18 +231,6 @@ mkPolyBoundHorizonSpec polyOrder retroDepth =
   let (_, stepBudget) = selfBoundOfHMSet (spreadZHMSet polyOrder)
   in MkHorizonSpec (BoundedTime stepBudget) retroDepth stepBudget
 
-||| Streams irreducible Cigler-Herbig spread polynomial factors `Psi_d(x)` across ticks `d = 1..n`.
-public export
-streamGohDivisorFactors : (n : Nat) -> TimeStream OpenFuture Configuration
-streamGohDivisorFactors n =
-  let tbl = gohPsiBoxUpTo n
-  in MkTimeStream 1 (\d =>
-       if d == 0 || d > n
-         then StreamDone
-         else if dividesNatPos d n
-           then StreamYield (lookupGohPsi d tbl)
-           else StreamSkip)
-
 ||| Freezes `streamGohDivisorFactors n` via Cauchy multiplication (`*`) under `selfBoundOfHMSet (spreadZHMSet n)`.
 public export
 freezeGohSpreadStream : (n : Nat) -> (Configuration, Nat, Nat, Nat, StreamFreezeReason)
@@ -283,17 +256,6 @@ public export
        c0 = FinScBox.HereditaryMSet.castSupportHMSet r0
    in the TopologicalRelic (FinScBox.HereditaryMSet.castSupportHMSet c0) == r0) = True
 prfQuenchRelicIdempotent = Refl
-
-public export
-0 prfLoadThrottleLocalizedRoundTrips :
-  (let pos = mkPureCoord [-8, 7, -3]
-       kL  = mkSignedWrapKey 1 FinScBox.BlackRedZoom.sampleUnitPairMSet
-       kT  = mkSignedWrapKey (-1) FinScBox.BlackRedZoom.sampleUnitPairMSet
-       kM  = mkLocalizedKey pos FinScBox.BlackRedZoom.sampleUnitPairMSet
-   in (unpackSignedWrapKey 1 kL == Just FinScBox.BlackRedZoom.sampleUnitPairMSet) &&
-      (unpackSignedWrapKey (-1) kT == Just FinScBox.BlackRedZoom.sampleUnitPairMSet) &&
-      (lookupLocalizedAt pos (wrapBox kM) == FinScBox.BlackRedZoom.sampleUnitPairMSet)) = True
-prfLoadThrottleLocalizedRoundTrips = Refl
 
 public export
 0 prfPythPowerMatchesSpreadZ28 :
