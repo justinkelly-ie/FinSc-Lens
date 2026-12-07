@@ -5,13 +5,11 @@ import FinScBox.BoxInt
 import FinScBox.Interfaces
 import FinScBox.Box
 import FinScBox.RecBox
-import FinScBox.TimeStream
-import FinScBox.SpreadPoly
+import FinScBox.PolyNumber
 import FinScBox.Views
 import FinScBox.QuadraticExchange
 import FinScBox.MultisetCodec
-import FinScBox.BlackRedZoom
-import FinScSpace
+import FinScSpaceTime
 
 %default total
 
@@ -226,7 +224,7 @@ prfVacuumZeroStreamWork = Refl
 public export
 0 prfQuenchRelicIdempotent :
   (let r0 : TopologicalRelic
-       r0 = FinScBox.RecBox.castSupportRecBox FinScBox.BlackRedZoom.sampleUnitPairRecBox
+       r0 = FinScBox.RecBox.castSupportRecBox FinScBox.RecBox.sampleUnitPairRecBox
        c0 : Configuration
        c0 = FinScBox.RecBox.castSupportRecBox r0
    in the TopologicalRelic (FinScBox.RecBox.castSupportRecBox c0) == r0) = True

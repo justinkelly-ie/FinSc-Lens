@@ -5,9 +5,8 @@ import FinScBox.BoxInt
 import FinScBox.Interfaces
 import FinScBox.Box
 import FinScBox.RecBox
-import FinScBox.Lenses
-import FinScBox.BlackRedZoom
-import FinScSpace
+import FinScSpaceTime
+import FinScLens.Lenses
 import FinScLens.Horizons
 import FinScLens.Measurements
 

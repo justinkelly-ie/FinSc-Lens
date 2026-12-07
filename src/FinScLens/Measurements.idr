@@ -4,7 +4,7 @@ import FinScBox.BoxInt
 import FinScBox.Interfaces
 import FinScBox.Box
 import FinScBox.RecBox
-import FinScSpace
+import FinScSpaceTime
 import FinScLens.Horizons
 
 %default total

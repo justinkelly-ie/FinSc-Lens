@@ -6,11 +6,12 @@ brief   = "FinSc-Lens: Non-Perturbing Horizons, Projective/Frame Readouts & Reli
 depends = base >= 0.8.0
         , linear
         , finsc-box
-        , finsc-space
+        , finsc-spacetime
 
 sourcedir = "src"
 
-modules = FinScLens.Horizons
+modules = FinScLens.Lenses
+        , FinScLens.Horizons
         , FinScLens.Measurements
         , FinScLens.Lab
         , FinScLens
