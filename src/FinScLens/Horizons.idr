@@ -133,17 +133,17 @@ HorizonObservationReport = (Time, Nat, Nat, Nat, StreamFreezeReason)
 public export
 observeHorizonFreeze : HorizonSpec -> (workPerCycle : Nat) -> HorizonObservationReport
 observeHorizonFreeze spec workPerCycle =
-  let (relic, _) =
+  let relic : SolidifiedStream ()
+      relic =
         freezeStateStreamWith
-          spec.retroDepth
-          (MkGohBound {capacity = spec.budgetCap} spec.budgetCap)
+          (MkGohBound spec.budgetCap)
           spec.budgetCap
           (\u => if workPerCycle == 0 then (StreamSkip, 0, 1) else (StreamYield u, workPerCycle, 0))
           ()
   in ( spec.boundTime
      , spec.retroDepth
-     , if workPerCycle == 0 then 0 else relic.stepsConsumed
-     , relic.yieldsConsumed
+     , if workPerCycle == 0 then 0 else ssStepsUsed relic
+     , ssYieldsUsed relic
      , relic.freezeReason )
 
 --------------------------------------------------------------------------------
@@ -186,6 +186,19 @@ requireBalancedSplit :
 requireBalancedSplit wA wB =
   requireBy isBalancedSplit (\(a, b) => UnbalancedVacuumSplitError (a + b)) (wA, wB)
 
+||| Validates and loads a serialized zoom-located multiset spec, returning `((spaceShift, timeShift), unzoomedPayload, zoomedPayload)`.
+export
+loadZoomSpec :
+  Has [Exception UniverseErr] e =>
+  String -> App e ((Configuration, Configuration), Configuration, Configuration)
+loadZoomSpec txt = do
+  Element specM _ <- validateAndDecodeSetting txt
+  case unpackZoomSpec specM of
+    Just (sShift, tShift, payload) =>
+      pure ((sShift, tShift), payload, applyZoom sShift tShift payload)
+    Nothing =>
+      throw (InvalidMultisetTextError txt)
+
 ||| Enforces a bounded `HorizonSpec` (`Rule 01`) via `recognizeBy isValidHorizonSpec` before probing `App1`.
 export
 requireValidHorizon :
@@ -208,9 +221,9 @@ mkPolyBoundHorizonSpec polyOrder retroDepth =
 public export
 freezeGohSpreadStream : (n : Nat) -> (Configuration, Nat, Nat, Nat, StreamFreezeReason)
 freezeGohSpreadStream n =
-  let (MkAnyGohBound _ yBound, sBudget) = selfBoundOfRecBox (spreadZ n)
-      relic = freezeTimeStreamWith 0 yBound sBudget (*) 1 (streamGohDivisorFactors n)
-  in (relic.relicState, yBound.boundSteps, relic.yieldsConsumed, relic.stepsConsumed, relic.freezeReason)
+  let (yBound, sBudget) = selfBoundOfRecBox (spreadZ n)
+      relic = freezeStreamWith yBound sBudget (*) 1 (streamGohDivisorFactors n)
+  in (relic.relicState, yBound.boundSteps, ssYieldsUsed relic, ssStepsUsed relic, relic.freezeReason)
 
 --------------------------------------------------------------------------------
 -- 4. COMPILE-TIME QTT 0 CODEC & GOH SPREAD THEOREMS
