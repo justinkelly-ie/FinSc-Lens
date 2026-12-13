@@ -32,25 +32,19 @@ public export
 data QuadChannel = InitQ | FinalQ | MaxQ | NetSum
 
 public export
+quadChannelRank : QuadChannel -> Nat
+quadChannelRank InitQ  = 0
+quadChannelRank FinalQ = 1
+quadChannelRank MaxQ   = 2
+quadChannelRank NetSum = 3
+
+public export
 Eq QuadChannel where
-  InitQ  == InitQ  = True
-  FinalQ == FinalQ = True
-  MaxQ   == MaxQ   = True
-  NetSum == NetSum = True
-  _      == _      = False
+  (==) = eqBy quadChannelRank
 
 public export
 Ord QuadChannel where
-  compare InitQ  InitQ  = EQ
-  compare InitQ  _      = LT
-  compare FinalQ InitQ  = GT
-  compare FinalQ FinalQ = EQ
-  compare FinalQ _      = LT
-  compare MaxQ   NetSum = LT
-  compare MaxQ   MaxQ   = EQ
-  compare MaxQ   _      = GT
-  compare NetSum NetSum = EQ
-  compare NetSum _      = GT
+  compare = compareBy quadChannelRank
 
 public export
 Show QuadChannel where
