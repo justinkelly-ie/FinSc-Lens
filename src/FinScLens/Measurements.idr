@@ -1,10 +1,6 @@
 module FinScLens.Measurements
 
-import FinScBox.BoxInt
-import FinScBox.Interfaces
-import FinScBox.Box
-import FinScBox.NestedBox
-import FinScBox.RecBox
+import FinScBox
 import FinScSpaceTime
 import FinScLens.Horizons
 
@@ -99,6 +95,11 @@ public export
 isValidBandProbe : BandProbe -> Bool
 isValidBandProbe (x, y, _) = isAffineRatio x && isAffineRatio y
 
+public export
+showBandProbe : BandProbe -> String
+showBandProbe (x, y, sy) =
+  "(x=" ++ show x ++ ", y=" ++ show y ++ ", sy=" ++ show sy ++ ")"
+
 ||| Trajectory & quadrance readout `(excProbe, excQuad, activeWorkSteps)`.
 public export
 ExcitationReport : Type
@@ -120,6 +121,11 @@ public export
 isValidExcitationReport : ExcitationReport -> Bool
 isValidExcitationReport (p, q, _) = isValidBandProbe p && isValidQuadSummary q
 
+public export
+showExcitationReport : ExcitationReport -> String
+showExcitationReport (p, q, w) =
+  "Excitation(probe=" ++ showBandProbe p ++ ", quad=" ++ show q ++ ", work=" ++ show w ++ ")"
+
 ||| Self-trapping readout `(stQuad, coreShare, workSteps)`.
 public export
 SelfTrapReport : Type
@@ -128,6 +134,11 @@ SelfTrapReport = (QuadSummary, Proportion, Nat)
 public export
 isValidSelfTrapReport : SelfTrapReport -> Bool
 isValidSelfTrapReport (q, share, _) = isUnitShare share && isValidQuadSummary q
+
+public export
+showSelfTrapReport : SelfTrapReport -> String
+showSelfTrapReport (q, sh, w) =
+  "SelfTrap(quad=" ++ show q ++ ", coreShare=" ++ show sh ++ ", work=" ++ show w ++ ")"
 
 ||| Equal-quadrance 2-body mutual deflection readout `(tbBot, tbTop, tbSingleBot, tbLinearBotSy, tbQuad)`.
 public export
@@ -139,6 +150,12 @@ isValidTwoBodyReport : TwoBodyReport -> Bool
 isValidTwoBodyReport (bot, top, sng, _, q) =
   isValidBandProbe bot && isValidBandProbe top && isValidBandProbe sng && isValidQuadSummary q
 
+public export
+showTwoBodyReport : TwoBodyReport -> String
+showTwoBodyReport (b, t, s, l, q) =
+  "TwoBody(bot=" ++ showBandProbe b ++ ", top=" ++ showBandProbe t ++
+  ", singleBot=" ++ showBandProbe s ++ ", linBotSy=" ++ show l ++ ", quad=" ++ show q ++ ")"
+
 ||| Finite-speed `c = 1` causal cone readout `(spacelikeExact, earlyVacX, earlyDp, lateVacX, lateDp)`.
 public export
 CausalLightConeReport : Type
@@ -149,6 +166,12 @@ isValidCausalLightConeReport : CausalLightConeReport -> Bool
 isValidCausalLightConeReport (_, ev, ed, lv, ld) =
   isAffineRatio ev && isAffineRatio lv && isValidBandProbe ed && isValidBandProbe ld
 
+public export
+showCausalLightConeReport : CausalLightConeReport -> String
+showCausalLightConeReport (ex, ev, ed, lv, ld) =
+  "LightCone(spacelikeExact=" ++ show ex ++ ", earlyVacX=" ++ show ev ++
+  ", earlyDp=" ++ showBandProbe ed ++ ", lateVacX=" ++ show lv ++ ", lateDp=" ++ showBandProbe ld ++ ")"
+
 ||| Anisotropic directional load stress readout `(quadHoriz, quadVert, probeHoriz, probeVert, symLoadOk, netSum)`.
 public export
 AnisotropicStressReport : Type
@@ -157,6 +180,13 @@ AnisotropicStressReport = (BoxInt, BoxInt, BandProbe, BandProbe, Bool, BoxInt)
 public export
 isValidAnisotropicStressReport : AnisotropicStressReport -> Bool
 isValidAnisotropicStressReport (_, _, pH, pV, _, _) = isValidBandProbe pH && isValidBandProbe pV
+
+public export
+showAnisotropicStressReport : AnisotropicStressReport -> String
+showAnisotropicStressReport (qH, qV, pH, pV, sym, net) =
+  "AnisoStress(qH=" ++ show qH ++ ", qV=" ++ show qV ++
+  ", probeH=" ++ showBandProbe pH ++ ", probeV=" ++ showBandProbe pV ++
+  ", symLoad=" ++ show sym ++ ", net=" ++ show net ++ ")"
 
 --------------------------------------------------------------------------------
 -- 2. EXTERNAL SPATIAL MOMENTS, CORE QUADRANCE & LOAD QUADRUPOLE REDUCTIONS

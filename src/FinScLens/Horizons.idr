@@ -1,14 +1,7 @@
 module FinScLens.Horizons
 
 import Control.App
-import FinScBox.BoxInt
-import FinScBox.Interfaces
-import FinScBox.Box
-import FinScBox.RecBox
-import FinScBox.PolyNumber
-import FinScBox.Views
-import FinScBox.QuadraticExchange
-import FinScBox.MultisetCodec
+import FinScBox
 import FinScSpaceTime
 
 %default total
@@ -57,6 +50,23 @@ public export
 mkCloseOutcome : (isEmpty : Bool) -> (work : Nat) -> (net : BoxInt) -> (txt : String) -> CloseOutcome
 mkCloseOutcome True  _    _   _   = CleanVacuumCollapse
 mkCloseOutcome False work net txt = FrozenAtHorizon (StaticTime 0 (cast work)) txt work net
+
+||| Embeds a coordinate-basis `EvolutionState k` into one canonical 0D zero-sum `Configuration` (`RecBox BoxInt`)
+||| via `ax.toSiteRecBox` and `packEvolutionStateToRoot`, producing a parser-loadable multiset spec.
+public export
+packFlatStateToRoot : Ord k => AxisBasis k -> EvolutionState k -> Configuration
+packFlatStateToRoot ax st =
+  let liftBox : Box (Box BoxInt k) k -> Box (Box BoxInt Configuration) Configuration
+      liftBox = foldNestedBox (\a, b, w, acc => addAtNestedBox (ax.toSiteRecBox a) (ax.toSiteRecBox b) w acc) BoxLeaf
+      recSt   = mkEvolutionState (liftBox (polarityBox st)) (liftBox (loadBox st)) (liftBox (throttleBox st))
+  in packEvolutionStateToRoot emptyRecBox recSt
+
+||| Classifies a closed Model A `EvolutionState k` with a canonical parser-loadable `renderRecBox` spec.
+public export
+classifyFlatCloseWith : Ord k => AxisBasis k -> EvolutionState k -> CloseOutcome
+classifyFlatCloseWith ax state =
+  let work = stateActiveWork state
+  in mkCloseOutcome (state == neutral) work (stateNetSum state) (renderRecBox (packFlatStateToRoot ax state))
 
 ||| Classifies a closed `EvolutionState k` into a `CloseOutcome`.
 public export

@@ -1,11 +1,7 @@
 module FinScLens.Lab
 
 import Control.App
-import FinScBox.BoxInt
-import FinScBox.Interfaces
-import FinScBox.Box
-import FinScBox.NestedBox
-import FinScBox.RecBox
+import FinScBox
 import FinScSpaceTime
 import FinScLens.Lenses
 import FinScLens.Horizons
