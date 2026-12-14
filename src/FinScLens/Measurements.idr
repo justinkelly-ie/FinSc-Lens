@@ -380,23 +380,15 @@ siteEuclideanQuadrance ax u v =
   let diff = subM (ax.toSiteRecBox v) (ax.toSiteRecBox u)
   in diff <.> diff
 
-||| Exact Bresenham pacing tick budget (`m0 * lagDiv`, or `1` when load pacing is disabled).
+||| Effective optical edge quadrance `(2 * paceScale + max 0 (linkLoadSum load u v))^2 * Q_blue(u, v)`
+||| calibrated against external observer probe quadrance `probeQ` (`paceScale = max 1 probeQ`).
 public export
-opticalPaceScale : DynamicsParams -> BoxInt
-opticalPaceScale p =
-  if p.dpLagDiv > 0 && p.dpGenM0 > 0
-    then p.dpGenM0 * p.dpLagDiv
-    else 1
-
-||| Effective Bresenham optical edge quadrance `(2 * B + max 0 (linkLoadSum load u v))^2 * Q_blue(u, v)`.
-||| Scales uniformly under constant background load (preserving `det(2G) = 0`) and stretches radial
-||| spokes near localized `loadBox` mass cores.
-public export
-opticalEdgeQuadrance : Ord k => AxisBasis k -> DynamicsParams -> Box (Box BoxInt k) k -> k -> k -> BoxInt
-opticalEdgeQuadrance ax p loadM u v =
-  let base2B = 2 * opticalPaceScale p
-      rawC   = if p.dpLagDiv <= 0 then MkBoxInt 0 else linkLoadSum loadM u v
-      c      = if rawC < 0 then MkBoxInt 0 else rawC
+opticalEdgeQuadrance : Ord k => AxisBasis k -> (probeQ : BoxInt) -> Box (Box BoxInt k) k -> k -> k -> BoxInt
+opticalEdgeQuadrance ax probeQ loadM u v =
+  let p      = if probeQ < MkBoxInt 1 then MkBoxInt 1 else probeQ
+      base2B = MkBoxInt 2 * p
+      rawC   = linkLoadSum loadM u v
+      c      = if rawC < MkBoxInt 0 then MkBoxInt 0 else rawC
       nFac   = base2B + c
   in nFac * nFac * siteEuclideanQuadrance ax u v
 
@@ -423,19 +415,19 @@ reggeStar3D ax cx cy cz r =
       FS (FS _) => mkCoord ax [cx - r, cy, cz + r] )
 
 ||| External intrinsic Regge vertex curvature readout on any `(S m)`-spoke star `(v0, spokeAt)`
-||| derived strictly from `loadBox st` and `DynamicsParams` (`st` untouched).
+||| derived strictly from `loadBox st` and observer `probeQ` (`st` untouched).
 public export
 observeReggeVertexStar :
   {m : Nat} ->
   Ord k =>
   AxisBasis k ->
-  DynamicsParams ->
+  (probeQ : BoxInt) ->
   (v0 : k) ->
   (spokeAt : Fin (S m) -> k) ->
   EvolutionState k ->
   ReggeVertexReport (S m)
-observeReggeVertexStar {m} ax p v0 spokeAt st =
-  let qEdge  = opticalEdgeQuadrance ax p (loadBox st)
+observeReggeVertexStar {m} ax probeQ v0 spokeAt st =
+  let qEdge  = opticalEdgeQuadrance ax probeQ (loadBox st)
       gramM  = tabulateFinBox (\i => tabulateFinBox (\j => qEdge v0 (spokeAt i) + qEdge v0 (spokeAt j) - qEdge (spokeAt i) (spokeAt j)))
       faceAt = \i =>
         let va = spokeAt i
@@ -444,7 +436,9 @@ observeReggeVertexStar {m} ax p v0 spokeAt st =
       quads  = tabulateFinBox (\i => let (qa, qb, qc) = faceAt i in archimedesQuadrea qa qb qc)
       denoms = tabulateFinBox (\i => let (qa, qb, _)  = faceAt i in 4 * qa * qb)
       detG   = det gramM
-      b2Sq   = let b2 = 2 * opticalPaceScale p in b2 * b2
+      p      = if probeQ < MkBoxInt 1 then MkBoxInt 1 else probeQ
+      b2     = MkBoxInt 2 * p
+      b2Sq   = b2 * b2
       b2Norm = iterateN (S m) (* b2Sq) 1
   in MkReggeVertexReport quads denoms detG (MkProportion detG b2Norm)
   where

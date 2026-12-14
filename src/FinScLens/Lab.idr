@@ -68,7 +68,7 @@ record BlackBoxLab (e : List Error) (box : Type) (k : Type) where
   labBasis     : AxisBasis k
   labBoot      : App1 e box
   labInject    : EvolutionState k -> (1 u : box) -> App1 e box
-  labStepSteps : StepMode -> Nat -> (1 u : box) -> App1 e box
+  labStepSteps : Nat -> (1 u : box) -> App1 e box
   labObserve   : {0 out : Type} -> (EvolutionState k -> out) -> (1 u : box) -> App1 e (PureObservation u out)
   labStepTel   : (1 u : box) -> App1 e (PureObservation u StepTel)
   labEndAudit  : (1 u : box) -> App1 {u = Any} e (EndAudit k)
@@ -98,7 +98,7 @@ flatLab =
     spaceBasis
     (bootFlatWith spaceBasis)
     injectFlatState
-    (\mode, steps => stepFlatStepsWith steps (canonDynamicsParams mode))
+    stepFlatSteps
     (\proj, u => observeClosedPure proj u)
     (observeClosedPure (\st => (stateQuadrance st, stateActiveWork st, True)))
     flatEndAudit
@@ -110,7 +110,7 @@ hereditaryLab minDim =
     (recBoxBasis minDim)
     bootHereditary0D
     injectHereditaryState
-    (\mode, steps => stepHereditaryStepsWith minDim steps (canonDynamicsParams mode))
+    (stepHereditarySteps minDim)
     (\proj, u => observeClosedPure (\r => proj (rootEvolutionState r)) u)
     (observeClosedPure (\r => (stateQuadrance (rootEvolutionState r), rootActivePeelWork r, verifyRootBalancedDipoles r)))
     hereditaryEndAudit
@@ -118,36 +118,33 @@ hereditaryLab minDim =
 export
 bootInjectAndStep :
   BlackBoxLab e box k ->
-  StepMode ->
   Nat ->
   EvolutionState k ->
   App1 e box
-bootInjectAndStep lab mode steps seed = App1.do
+bootInjectAndStep lab steps seed = App1.do
   u0 <- lab.labBoot
   u1 <- lab.labInject seed u0
-  if steps == 0 then App1.pure1 u1 else lab.labStepSteps mode steps u1
+  if steps == 0 then App1.pure1 u1 else lab.labStepSteps steps u1
 
 export
 bootInjectAndRun :
   BlackBoxLab e box k ->
-  StepMode ->
   Nat ->
   EvolutionState k ->
   App1 {u = Any} e (EndAudit k)
-bootInjectAndRun lab mode steps seed = App1.do
-  u2 <- bootInjectAndStep lab mode steps seed
+bootInjectAndRun lab steps seed = App1.do
+  u2 <- bootInjectAndStep lab steps seed
   lab.labEndAudit u2
 
 export
 bootInjectObserveAndClose :
   BlackBoxLab e box k ->
-  StepMode ->
   Nat ->
   EvolutionState k ->
   (EvolutionState k -> out) ->
   App1 {u = Any} e (out, EndAudit k)
-bootInjectObserveAndClose lab mode steps seed proj = App1.do
-  u2  <- bootInjectAndStep lab mode steps seed
+bootInjectObserveAndClose lab steps seed proj = App1.do
+  u2  <- bootInjectAndStep lab steps seed
   obs <- lab.labObserve proj u2
   let MkPureObs u3 val _ = obs
   ea  <- lab.labEndAudit u3
@@ -156,34 +153,32 @@ bootInjectObserveAndClose lab mode steps seed proj = App1.do
 export
 driveLabStepsTel :
   BlackBoxLab e box k ->
-  StepMode ->
   (rem : Nat) ->
   (1 u : box) ->
   (maxQ : BoxInt) ->
   (accWork : Nat) ->
   (balOk : Bool) ->
   App1 {u = Any} e (EndAudit k, BoxInt, Nat, Bool)
-driveLabStepsTel lab _ Z u maxQ accWork balOk = App1.do
+driveLabStepsTel lab Z u maxQ accWork balOk = App1.do
   ea <- lab.labEndAudit u
   App1.pure (ea, maxQ, accWork, balOk && ea.eaBalOk)
-driveLabStepsTel lab mode (S rem) u maxQ accWork balOk = App1.do
-  u1  <- lab.labStepSteps mode 1 u
+driveLabStepsTel lab (S rem) u maxQ accWork balOk = App1.do
+  u1  <- lab.labStepSteps 1 u
   obs <- lab.labStepTel u1
   let MkPureObs u2 (stQ, stW, stBal) _ = obs
   let nextMax = if stQ > maxQ then stQ else maxQ
-  driveLabStepsTel lab mode rem u2 nextMax (accWork + stW) (balOk && stBal)
+  driveLabStepsTel lab rem u2 nextMax (accWork + stW) (balOk && stBal)
 
 export
 bootInjectAndRunTel :
   Ord k =>
   BlackBoxLab e box k ->
-  StepMode ->
   Nat ->
   EvolutionState k ->
   App1 {u = Any} e (EndAudit k, QuadSummary, Nat, Bool)
-bootInjectAndRunTel lab mode steps seed = App1.do
-  u1  <- bootInjectAndStep lab mode 0 seed
+bootInjectAndRunTel lab steps seed = App1.do
+  u1  <- bootInjectAndStep lab 0 seed
   obs <- lab.labObserve stateQuadrance u1
   let MkPureObs u2 initQ _ = obs
-  (ea, maxQ, work, balOk) <- driveLabStepsTel lab mode steps u2 initQ 0 True
+  (ea, maxQ, work, balOk) <- driveLabStepsTel lab steps u2 initQ 0 True
   App1.pure (ea, mkQuadSummary initQ ea.eaQuad maxQ ea.eaNetSum, work, balOk)
