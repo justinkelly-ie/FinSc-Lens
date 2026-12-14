@@ -3,6 +3,7 @@ module FinScLens.Horizons
 import Control.App
 import FinScBox
 import FinScSpaceTime
+import FinScLens.Lenses
 
 %default total
 
@@ -63,17 +64,10 @@ packFlatStateToRoot ax st =
 
 ||| Classifies a closed Model A `EvolutionState k` with a canonical parser-loadable `renderRecBox` spec.
 public export
-classifyFlatCloseWith : Ord k => AxisBasis k -> EvolutionState k -> CloseOutcome
-classifyFlatCloseWith ax state =
+classifyFlatClose : Ord k => AxisBasis k -> EvolutionState k -> CloseOutcome
+classifyFlatClose ax state =
   let work = stateActiveWork state
   in mkCloseOutcome (state == neutral) work (stateNetSum state) (renderRecBox (packFlatStateToRoot ax state))
-
-||| Classifies a closed `EvolutionState k` into a `CloseOutcome`.
-public export
-classifyFlatClose : Ord k => EvolutionState k -> CloseOutcome
-classifyFlatClose state =
-  let work = stateActiveWork state
-  in mkCloseOutcome (state == neutral) work (stateNetSum state) ("FlatSparse(" ++ show work ++ " active)")
 
 ||| Classifies a closed hereditary `Configuration` into a `CloseOutcome`.
 public export
@@ -201,13 +195,8 @@ export
 loadZoomSpec :
   Has [Exception UniverseErr] e =>
   String -> App e ((Configuration, Configuration), Configuration, Configuration)
-loadZoomSpec txt = do
-  Element specM _ <- validateAndDecodeSetting txt
-  case unpackZoomSpec specM of
-    Just (sShift, tShift, payload) =>
-      pure ((sShift, tShift), payload, applyZoom sShift tShift payload)
-    Nothing =>
-      throw (InvalidMultisetTextError txt)
+loadZoomSpec txt =
+  maybe (throw (InvalidMultisetTextError txt)) pure (interpretZoomSpec txt)
 
 ||| Enforces a bounded `HorizonSpec` (`Rule 01`) via `recognizeBy isValidHorizonSpec` before probing `App1`.
 export
@@ -217,7 +206,7 @@ requireValidHorizon :
 requireValidHorizon = requireBy isValidHorizonSpec InvalidHorizonSpecError
 
 --------------------------------------------------------------------------------
--- 3. POLYNUMBER HORIZON CUTOFFS & GOH SPREAD STREAM FREEZE-OUT
+-- 3. POLYNUMBER HORIZON CUTOFFS
 --------------------------------------------------------------------------------
 
 ||| Derives an observer `HorizonSpec` intrinsically from `selfBoundOfRecBox (spreadZ polyOrder)`.
@@ -227,16 +216,8 @@ mkPolyBoundHorizonSpec polyOrder retroDepth =
   let (_, stepBudget) = selfBoundOfRecBox (spreadZ polyOrder)
   in MkHorizonSpec (BoundedTime stepBudget) retroDepth stepBudget
 
-||| Freezes `streamGohDivisorFactors n` via Cauchy multiplication (`*`) under `selfBoundOfRecBox (spreadZ n)`.
-public export
-freezeGohSpreadStream : (n : Nat) -> (Configuration, Nat, Nat, Nat, StreamFreezeReason)
-freezeGohSpreadStream n =
-  let (yBound, sBudget) = selfBoundOfRecBox (spreadZ n)
-      relic = freezeStreamWith yBound sBudget (*) 1 (streamGohDivisorFactors n)
-  in (relic.relicState, yBound.boundSteps, ssYieldsUsed relic, ssStepsUsed relic, relic.freezeReason)
-
 --------------------------------------------------------------------------------
--- 4. COMPILE-TIME QTT 0 CODEC & GOH SPREAD THEOREMS
+-- 4. COMPILE-TIME QTT 0 CODEC & RELIC THEOREMS
 --------------------------------------------------------------------------------
 
 public export
@@ -252,17 +233,3 @@ public export
        c0 = FinScBox.RecBox.castSupportRecBox r0
    in the TopologicalRelic (FinScBox.RecBox.castSupportRecBox c0) == r0) = True
 prfQuenchRelicIdempotent = Refl
-
-public export
-0 prfPythPowerMatchesSpreadZ28 :
-  (let MkQuadraticTriple _ b1 r1 = FinScBox.QuadraticExchange.pythPowerTriple 1 (MkBoxInt 28)
-       MkQuadraticTriple _ b2 _  = FinScBox.QuadraticExchange.pythPowerTriple 2 (MkBoxInt 28)
-       MkQuadraticTriple _ b3 _  = FinScBox.QuadraticExchange.pythPowerTriple 3 (MkBoxInt 28)
-       MkQuadraticTriple _ b4 _  = FinScBox.QuadraticExchange.pythPowerTriple 4 (MkBoxInt 28)
-       num                       = 4 * b1 * b1
-       den                       = r1 * r1
-   in (evalHomogPoly 1 (spreadZ 1) num den == 4 * b1 * b1) &&
-      (evalHomogPoly 2 (spreadZ 2) num den == 4 * b2 * b2) &&
-      (evalHomogPoly 3 (spreadZ 3) num den == 4 * b3 * b3) &&
-      (evalHomogPoly 4 (spreadZ 4) num den == 4 * b4 * b4)) = True
-prfPythPowerMatchesSpreadZ28 = Refl

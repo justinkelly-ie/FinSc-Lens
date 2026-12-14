@@ -34,11 +34,6 @@ public export
 zoomedRecBoxLens : (spaceShift, timeShift : RecBox c) -> (RecBox c -> out) -> ExternalLens c (RecBox c) out
 zoomedRecBoxLens sShift tShift proj = MkExternalLens (\m => m) sShift tShift proj
 
-||| Constructs an `ExternalLens` directly from a `(spaceShift, timeShift)` coordinate pair.
-public export
-lensFromZoomShifts : (RecBox c, RecBox c) -> (src -> RecBox c) -> (RecBox c -> out) -> ExternalLens c src out
-lensFromZoomShifts (sShift, tShift) foc proj = MkExternalLens foc sShift tShift proj
-
 ||| Evaluates a passive `ExternalLens` on `uIn : a`, packaging the untouched value as a
 ||| linear `1 uOut : a` handle alongside a compile-time `QTT 0` non-perturbation witness `0 same : uOut = uIn`.
 public export

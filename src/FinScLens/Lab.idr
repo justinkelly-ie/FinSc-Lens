@@ -22,45 +22,34 @@ isValidStepTel : StepTel -> Bool
 isValidStepTel (stQuad, _, stBalOk) = stQuad >= 0 && stBalOk
 
 public export
-record EndAudit (k : Type) where
-  constructor MkEndAudit
-  eaState  : EvolutionState k
-  eaQuad   : BoxInt
-  eaAntiOk : Bool
-  eaSymOk  : Bool
-  eaBalOk  : Bool
-  eaNetSum : BoxInt
+EndAudit : Type -> Type
+EndAudit k = (EvolutionState k, Bool, BoxInt)
 
 public export
-Ord k => Eq (EndAudit k) where
-  a == b =
-    a.eaState == b.eaState &&
-    a.eaQuad == b.eaQuad &&
-    a.eaAntiOk == b.eaAntiOk &&
-    a.eaSymOk == b.eaSymOk &&
-    a.eaBalOk == b.eaBalOk &&
-    a.eaNetSum == b.eaNetSum
+eaState : EndAudit k -> EvolutionState k
+eaState (st, _, _) = st
 
 public export
-Show k => Show (EndAudit k) where
-  show a =
-    "EndAudit(Q=" ++ show a.eaQuad ++
-    ", antiOk=" ++ show a.eaAntiOk ++
-    ", symOk=" ++ show a.eaSymOk ++
-    ", balOk=" ++ show a.eaBalOk ++
-    ", net=" ++ show a.eaNetSum ++ ")"
+eaBalOk : EndAudit k -> Bool
+eaBalOk (_, bal, _) = bal
 
 public export
-isValidEndAudit : Ord k => EndAudit k -> Bool
+eaNetSum : EndAudit k -> BoxInt
+eaNetSum (_, _, net) = net
+
+public export
+eaQuad : Ord k => EndAudit k -> BoxInt
+eaQuad = stateQuadrance . eaState
+
+public export
+eaAntiOk, eaSymOk, endAuditFlagsOk, isValidEndAudit : Ord k => EndAudit k -> Bool
+eaAntiOk          = stateFluxAntisym . eaState
+eaSymOk           = stateLoadSym . eaState
+endAuditFlagsOk a = eaBalOk a && eaAntiOk a && eaSymOk a
 isValidEndAudit a =
-  isCanonicalEvolutionState a.eaState &&
-  a.eaQuad == stateQuadrance a.eaState &&
-  a.eaAntiOk && a.eaSymOk && a.eaBalOk &&
-  a.eaNetSum == 0
-
-public export
-endAuditFlagsOk : EndAudit k -> Bool
-endAuditFlagsOk a = a.eaBalOk && a.eaAntiOk && a.eaSymOk
+  isCanonicalEvolutionState (eaState a) &&
+  endAuditFlagsOk a &&
+  eaNetSum a == 0
 
 public export
 record BlackBoxLab (e : List Error) (box : Type) (k : Type) where
@@ -73,23 +62,17 @@ record BlackBoxLab (e : List Error) (box : Type) (k : Type) where
   labStepTel   : (1 u : box) -> App1 e (PureObservation u StepTel)
   labEndAudit  : (1 u : box) -> App1 {u = Any} e (EndAudit k)
 
-public export
-mkEndAudit : Ord k => EvolutionState k -> Bool -> BoxInt -> EndAudit k
-mkEndAudit st balOk netW =
-  MkEndAudit st (stateQuadrance st) (stateFluxAntisym st) (stateLoadSym st) balOk netW
-
 export
 flatEndAudit : Ord k => (1 u : ClosedBox (AxisBasis k) (EvolutionState k)) -> App1 {u = Any} e (EndAudit k)
 flatEndAudit u = App1.do
   st <- closeClosed0D u
-  App1.pure (mkEndAudit st True (abs (stateNetSum st)))
+  App1.pure (st, True, abs (stateNetSum st))
 
 export
 hereditaryEndAudit : (1 u : ClosedBox () Configuration) -> App1 {u = Any} e (EndAudit (RecBox BoxInt))
 hereditaryEndAudit u = App1.do
   finRoot <- closeClosed0D u
-  let st = rootEvolutionState finRoot
-  App1.pure (mkEndAudit st (verifyRootBalancedDipoles finRoot) (abs (totalMassRecBox finRoot)))
+  App1.pure (rootEvolutionState finRoot, verifyRootBalancedDipoles finRoot, abs (totalMassRecBox finRoot))
 
 export
 flatLab : {n : Nat} -> BlackBoxLab e (ClosedBox (AxisBasis (Space n)) (EvolutionState (Space n))) (Space n)
@@ -161,7 +144,7 @@ driveLabStepsTel :
   App1 {u = Any} e (EndAudit k, BoxInt, Nat, Bool)
 driveLabStepsTel lab Z u maxQ accWork balOk = App1.do
   ea <- lab.labEndAudit u
-  App1.pure (ea, maxQ, accWork, balOk && ea.eaBalOk)
+  App1.pure (ea, maxQ, accWork, balOk && eaBalOk ea)
 driveLabStepsTel lab (S rem) u maxQ accWork balOk = App1.do
   u1  <- lab.labStepSteps 1 u
   obs <- lab.labStepTel u1
@@ -181,4 +164,4 @@ bootInjectAndRunTel lab steps seed = App1.do
   obs <- lab.labObserve stateQuadrance u1
   let MkPureObs u2 initQ _ = obs
   (ea, maxQ, work, balOk) <- driveLabStepsTel lab steps u2 initQ 0 True
-  App1.pure (ea, mkQuadSummary initQ ea.eaQuad maxQ ea.eaNetSum, work, balOk)
+  App1.pure (ea, mkQuadSummary initQ (eaQuad ea) maxQ (eaNetSum ea), work, balOk)
