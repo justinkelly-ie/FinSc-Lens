@@ -24,48 +24,22 @@ public export
 safeAffineProp : BoxInt -> BoxInt -> Proportion
 safeAffineProp num den = if den == 0 then MkProportion 0 1 else MkProportion num den
 
-||| Channels indexing `QuadSummary`: initial, final, peak quadrances, and signed net sum.
-public export
-data QuadChannel = InitQ | FinalQ | MaxQ | NetSum
-
-public export
-quadChannelRank : QuadChannel -> Nat
-quadChannelRank InitQ  = 0
-quadChannelRank FinalQ = 1
-quadChannelRank MaxQ   = 2
-quadChannelRank NetSum = 3
-
-public export
-Eq QuadChannel where
-  (==) = eqBy quadChannelRank
-
-public export
-Ord QuadChannel where
-  compare = compareBy quadChannelRank
-
-public export
-Show QuadChannel where
-  show InitQ  = "initQ"
-  show FinalQ = "finalQ"
-  show MaxQ   = "maxQ"
-  show NetSum = "net"
-
-||| Canonical quadrance and signed net-sum summary keyed over `QuadChannel`.
+||| Canonical quadrance and signed net-sum summary keyed over `Fin 4` (`0 = initQ`, `1 = finalQ`, `2 = maxQ`, `3 = netSum`).
 ||| Inherits `Eq`, `Ord`, `Show`, `Semigroup`, `Monoid`, `ZeroGroup`, and `MultisetAlgebra BoxInt`.
 public export
 QuadSummary : Type
-QuadSummary = Box BoxInt QuadChannel
+QuadSummary = Box BoxInt (Fin 4)
 
 public export
 qsInitQ, qsFinalQ, qsMaxQ, qsNetSum : QuadSummary -> BoxInt
-qsInitQ  = lookupBox InitQ
-qsFinalQ = lookupBox FinalQ
-qsMaxQ   = lookupBox MaxQ
-qsNetSum = lookupBox NetSum
+qsInitQ  = lookupBox FZ
+qsFinalQ = lookupBox (FS FZ)
+qsMaxQ   = lookupBox (FS (FS FZ))
+qsNetSum = lookupBox (FS (FS (FS FZ)))
 
 public export
 mkQuadSummary : (initQ, finalQ, maxQ, netSum : BoxInt) -> QuadSummary
-mkQuadSummary i f m n = fromListBox [(InitQ, i), (FinalQ, f), (MaxQ, m), (NetSum, n)]
+mkQuadSummary i f m n = fromSeqBox {n = 4} [i, f, m, n]
 
 public export
 isValidQuadSummary : QuadSummary -> Bool
@@ -299,25 +273,26 @@ measureBandDeflectionSpread ax axisT tLo tHi t0 st bgSt =
       dW                = wT - t0 * accQ
   in spreadBetween blueMetric (fromSeqBox {n = 2} [1, 0]) (fromSeqBox {n = 2} [wX, dW])
 
-||| Extracts the 3D quadrance-weighted spatial moment vector `(M0, M1, M2)` over `Fin 3` externally.
+||| Extracts the dimension-free quadrance-weighted spatial moment vector keyed directly by emergent
+||| operator-axes (`Configuration`) externally (`st` untouched).
 public export
-observeStateMoment3D : Ord k => AxisBasis k -> EvolutionState k -> Box BoxInt (Fin 3)
-observeStateMoment3D ax st =
-  let d            = diagNested (polarityBox st)
-      momentRecBox = flattenRecBoxWith ax.toSiteRecBox (scaleBox (MkBoxInt 2) (d .*. d))
-  in tabulateFinBox (\i => lookupRecBox (axisAtom (finToNat i)) momentRecBox)
+observeStateMoment : Ord k => AxisBasis k -> EvolutionState k -> Box BoxInt Configuration
+observeStateMoment ax st =
+  let d                   = diagNested (polarityBox st)
+      MkRecBox momentTree = flattenRecBoxWith ax.toSiteRecBox (scaleBox (MkBoxInt 2) (d .*. d))
+  in momentTree
 
-||| External frame observation `actNestedR (frameActionBox g x v)` on the 3D state moment (`st` untouched).
+||| External coordinate-free planar rotor observation `rotatePlanarVector g u1 u2` on the state moment (`st` untouched).
 public export
-observeRotatedMoment3D :
+observeRotatedMoment :
   Ord k =>
   AxisBasis k ->
-  Box (Box BoxInt (Fin 3)) (Fin 3) ->
-  BoxInt ->
-  Box BoxInt (Fin 3) ->
+  Box (Box BoxInt Configuration) Configuration ->
+  (u1, u2 : Box BoxInt Configuration) ->
   EvolutionState k ->
-  Box BoxInt (Fin 3)
-observeRotatedMoment3D ax g x v st = actNestedR (frameActionBox g x v) (observeStateMoment3D ax st)
+  Box BoxInt Configuration
+observeRotatedMoment ax g u1 u2 st =
+  rotatePlanarVector g u1 u2 (observeStateMoment ax st)
 
 --------------------------------------------------------------------------------
 -- 4. EMERGENT DYNAMICAL REGGE CURVATURE FROM CAUSAL `loadBox` PACING
@@ -330,9 +305,8 @@ ReggeVertexReport : Nat -> Type
 ReggeVertexReport m = (Box BoxInt (Fin m), Box BoxInt (Fin m), BoxInt, Proportion)
 
 public export
-rvFaceQuadreas, rvFaceDenoms : ReggeVertexReport m -> Box BoxInt (Fin m)
+rvFaceQuadreas : ReggeVertexReport m -> Box BoxInt (Fin m)
 rvFaceQuadreas (q, _, _, _) = q
-rvFaceDenoms   (_, d, _, _) = d
 
 public export
 rvGramDet : ReggeVertexReport m -> BoxInt

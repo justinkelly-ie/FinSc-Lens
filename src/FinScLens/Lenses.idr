@@ -65,18 +65,12 @@ public export
 encodeZoomSpec : (spaceShift, timeShift, payload : RecBox BoxInt) -> String
 encodeZoomSpec sShift tShift payload = renderRecBox (packZoomSpec sShift tShift payload)
 
-||| Parses and certifies a serialized zoom-spec multiset into `(spaceShift, timeShift, payload)`.
-public export
-decodeZoomSpec : String -> Maybe (RecBox BoxInt, RecBox BoxInt, RecBox BoxInt)
-decodeZoomSpec txt = do
-  Element specM _ <- decodeCanonicalRecBox txt
-  unpackZoomSpec specM
-
 ||| Interprets a serialized zoom-spec string into `((spaceShift, timeShift), unzoomedPayload, zoomedPayload)`.
 public export
 interpretZoomSpec : String -> Maybe ((RecBox BoxInt, RecBox BoxInt), RecBox BoxInt, RecBox BoxInt)
 interpretZoomSpec txt = do
-  (sShift, tShift, payload) <- decodeZoomSpec txt
+  Element specM _           <- decodeCanonicalRecBox txt
+  (sShift, tShift, payload) <- unpackZoomSpec specM
   Just ((sShift, tShift), payload, applyZoom sShift tShift payload)
 
 public export
