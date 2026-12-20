@@ -92,10 +92,10 @@ hereditaryLab minDim =
   MkBlackBoxLab
     (recBoxBasis minDim)
     bootHereditary0D
-    injectHereditaryState
+    (injectHereditaryStateFrom (recBoxBasis minDim))
     (stepHereditarySteps minDim)
     (\proj, u => observeClosedPure (\r => proj (rootEvolutionState r)) u)
-    (observeClosedPure (\r => (stateQuadrance (rootEvolutionState r), rootActivePeelWork r, verifyRootBalancedDipoles r)))
+    (observeClosedPure (\r => (stateQuadrance (rootEvolutionState r), rootActivePeelWork r, totalMassRecBox r == 0)))
     hereditaryEndAudit
 
 export
@@ -165,3 +165,13 @@ bootInjectAndRunTel lab steps seed = App1.do
   let MkPureObs u2 initQ _ = obs
   (ea, maxQ, work, balOk) <- driveLabStepsTel lab steps u2 initQ 0 True
   App1.pure (ea, mkQuadSummary initQ (eaQuad ea) maxQ (eaNetSum ea), work, balOk)
+
+||| Parameter-free `0D` self-bounded epoch lab run (`bootHereditary0D -> splitVacuum0D amp -> stepHereditaryEpoch0D -> hereditaryEndAudit`)
+||| requiring zero external `steps : Nat` counter.
+export
+runHereditaryEpoch0D : (amp : BoxInt) -> App1 {u = Any} e (EndAudit Configuration)
+runHereditaryEpoch0D amp = App1.do
+  u0 <- bootHereditary0D
+  u1 <- splitVacuum0D amp u0
+  u2 <- stepHereditaryEpoch0D u1
+  hereditaryEndAudit u2

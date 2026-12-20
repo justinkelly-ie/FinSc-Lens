@@ -295,32 +295,33 @@ observeRotatedMoment ax g u1 u2 st =
   rotatePlanarVector g u1 u2 (observeStateMoment ax st)
 
 --------------------------------------------------------------------------------
--- 4. EMERGENT DYNAMICAL REGGE CURVATURE FROM CAUSAL `loadBox` PACING
+-- 4. EMERGENT DYNAMICAL STAR CURVATURE FROM CAUSAL `loadBox` PACING
 --------------------------------------------------------------------------------
 
-||| External intrinsic Regge vertex curvature readout on an `m`-spoke star `(apex; spokeAt)` (`m >= 3`):
-||| `(rvFaceQuadreas, rvFaceDenoms, rvGramDet, rvNormalizedDet)`.
+||| External intrinsic star-curvature readout on an `m`-spoke star `(apex; spokeAt)` (`m >= 3`):
+||| `(rvFaceQuadreas, faceDenoms, rvGramDet, rvNormalizedDet)`.
+||| (Historically: simplicial Regge vertex curvature.)
 public export
-ReggeVertexReport : Nat -> Type
-ReggeVertexReport m = (Box BoxInt (Fin m), Box BoxInt (Fin m), BoxInt, Proportion)
+StarCurvatureReport : Nat -> Type
+StarCurvatureReport m = (Box BoxInt (Fin m), Box BoxInt (Fin m), BoxInt, Proportion)
 
 public export
-rvFaceQuadreas : ReggeVertexReport m -> Box BoxInt (Fin m)
+rvFaceQuadreas : StarCurvatureReport m -> Box BoxInt (Fin m)
 rvFaceQuadreas (q, _, _, _) = q
 
 public export
-rvGramDet : ReggeVertexReport m -> BoxInt
+rvGramDet : StarCurvatureReport m -> BoxInt
 rvGramDet (_, _, detG, _) = detG
 
 public export
-rvNormalizedDet : ReggeVertexReport m -> Proportion
+rvNormalizedDet : StarCurvatureReport m -> Proportion
 rvNormalizedDet (_, _, _, p) = p
 
 ||| Sterling recognition predicate certifying `>= 3` strictly non-degenerate face triangles (`A_i > 0`, `4 Q_a Q_b > 0`)
 ||| and finite affine curvature `Proportion` (`den /= 0`).
 public export
-isValidReggeVertexReport : {m : Nat} -> ReggeVertexReport m -> Bool
-isValidReggeVertexReport {m} (quads, denoms, _, normDet) =
+isValidStarCurvatureReport : {m : Nat} -> StarCurvatureReport m -> Bool
+isValidStarCurvatureReport {m} (quads, denoms, _, normDet) =
   m >= 3 &&
   boxNonZeroCount quads == m &&
   allBox (\_, a => a > 0) quads &&
@@ -351,8 +352,8 @@ opticalEdgeQuadrance ax probeQ loadM u v =
 ||| Canonical flat 2D centroid star `(v0, spokeAt)` around `c = [cx, cy]` at integer radius `r >= 1`:
 ||| Euclidean quadrances `(4, 5, 5; 13, 16, 13) * r^2` with `det(2G) = 0` identically.
 public export
-reggeStar2D : AxisBasis k -> (cx, cy, r : SignedCoord) -> (k, Fin 3 -> k)
-reggeStar2D ax cx cy r =
+flatStar2D : AxisBasis k -> (cx, cy, r : SignedCoord) -> (k, Fin 3 -> k)
+flatStar2D ax cx cy r =
   ( mkCoord ax [cx, cy]
   , \case
       FZ        => mkCoord ax [cx + r + r, cy]
@@ -362,18 +363,19 @@ reggeStar2D ax cx cy r =
 ||| Canonical flat 3D equilateral `120 deg` star in plane `x + y + z = const` around `c = [cx, cy, cz]`
 ||| at integer radius `r >= 1`: Euclidean quadrances `(2, 2, 2; 6, 6, 6) * r^2` with `det(2G) = 0` identically.
 public export
-reggeStar3D : AxisBasis k -> (cx, cy, cz, r : SignedCoord) -> (k, Fin 3 -> k)
-reggeStar3D ax cx cy cz r =
+flatStar3D : AxisBasis k -> (cx, cy, cz, r : SignedCoord) -> (k, Fin 3 -> k)
+flatStar3D ax cx cy cz r =
   ( mkCoord ax [cx, cy, cz]
   , \case
       FZ        => mkCoord ax [cx + r, cy - r, cz]
       FS FZ     => mkCoord ax [cx, cy + r, cz - r]
       FS (FS _) => mkCoord ax [cx - r, cy, cz + r] )
 
-||| External intrinsic Regge vertex curvature readout on any `(S m)`-spoke star `(v0, spokeAt)`
+||| External intrinsic star-curvature readout on any `(S m)`-spoke star `(v0, spokeAt)`
 ||| derived strictly from `loadBox st` and observer `probeQ` (`st` untouched).
+||| (Historically: simplicial Regge vertex curvature.)
 public export
-observeReggeVertexStar :
+observeStarCurvature :
   {m : Nat} ->
   Ord k =>
   AxisBasis k ->
@@ -381,8 +383,8 @@ observeReggeVertexStar :
   (v0 : k) ->
   (spokeAt : Fin (S m) -> k) ->
   EvolutionState k ->
-  ReggeVertexReport (S m)
-observeReggeVertexStar {m} ax probeQ v0 spokeAt st =
+  StarCurvatureReport (S m)
+observeStarCurvature {m} ax probeQ v0 spokeAt st =
   let qEdge  = opticalEdgeQuadrance ax probeQ (loadBox st)
       vertAt : Fin (S (S m)) -> k
       vertAt FZ     = v0
@@ -392,7 +394,7 @@ observeReggeVertexStar {m} ax probeQ v0 spokeAt st =
       faceAt = \i =>
         let j = nextFin i
         in (lookupNestedBox FZ (FS i) edgeQ, lookupNestedBox FZ (FS j) edgeQ, lookupNestedBox (FS i) (FS j) edgeQ)
-      quads  = tabulateFinBox (\i => let (qa, qb, qc) = faceAt i in archimedesQuadrea qa qb qc)
+      quads  = tabulateFinBox (\i => let (qa, qb, qc) = faceAt i in quadreaPoly qa qb qc)
       denoms = tabulateFinBox (\i => let (qa, qb, _)  = faceAt i in 4 * qa * qb)
       detG   = det gramM
       p      = if probeQ < MkBoxInt 1 then MkBoxInt 1 else probeQ

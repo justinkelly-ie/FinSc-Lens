@@ -206,6 +206,20 @@ mkPolyBoundHorizonSpec polyOrder retroDepth =
   let (_, stepBudget) = selfBoundOfRecBox (spreadZ polyOrder)
   in MkHorizonSpec (BoundedTime stepBudget) retroDepth stepBudget
 
+||| Streams irreducible spread polynumber divisor factors `Psi_d(x)` across ticks `d = 1..n`.
+||| (Historically: Goh / Cigler-Herbig cyclotomic spread polynomial factorization.)
+public export
+streamGohDivisorFactors : (n : Nat) -> Stream OpenFuture PolyNumber
+streamGohDivisorFactors n = streamNatBox n (gohDivisorBox n)
+
+||| Freezes `streamGohDivisorFactors n` via Cauchy multiplication (`*`) under `selfBoundOfRecBox (spreadZ n)`.
+public export
+freezeGohSpreadStream : (n : Nat) -> (PolyNumber, Nat, Nat, Nat, StreamFreezeReason)
+freezeGohSpreadStream n =
+  let (yBound, sBudget) = selfBoundOfRecBox (spreadZ n)
+      relic = freezeStreamWith yBound sBudget (*) 1 (streamGohDivisorFactors n)
+  in (relic.relicState, yBound.boundSteps, ssYieldsUsed relic, ssStepsUsed relic, relic.freezeReason)
+
 --------------------------------------------------------------------------------
 -- 4. COMPILE-TIME QTT 0 CODEC & RELIC THEOREMS
 --------------------------------------------------------------------------------
