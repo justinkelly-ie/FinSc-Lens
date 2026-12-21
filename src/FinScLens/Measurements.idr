@@ -167,63 +167,58 @@ showAnisotropicStressReport (qH, qV, pH, pV, sym, net) =
 --------------------------------------------------------------------------------
 
 public export
-inSpaceBox : {n : Nat} -> AxisBasis k -> (lo, hi : Space n) -> k -> Bool
-inSpaceBox ax lo hi pos =
-  let s = ax.toSiteRecBox pos
-  in foldSpaceWithFin
-       (\i, loC, ok =>
-          ok &&
-          let c : SignedCoord
-              c = cast (lookupRecBox (axisAtom (finToNat i)) s)
-          in c >= loC && c <= indexSpace i hi)
-       True lo
+inSpaceBox : {n : Nat} -> (lo, hi : Space n) -> Configuration -> Bool
+inSpaceBox lo hi pos =
+  foldSpaceWithFin
+    (\i, loC, ok =>
+       ok &&
+       let c : SignedCoord
+           c = cast (lookupRecBox (axisAtom (finToNat i)) pos)
+       in c >= loC && c <= indexSpace i hi)
+    True lo
 
 ||| Exact rational share `[coreQ : totQ]` of `quadranceOf (polarityBox st)` localized inside `[lo..hi]`.
 public export
-fieldCoreQuadranceShare : {n : Nat} -> GroupCoord k => AxisBasis k -> (lo, hi : Space n) -> EvolutionState k -> Proportion
-fieldCoreQuadranceShare ax lo hi st =
-  let inCore   = inSpaceBox ax lo hi
+fieldCoreQuadranceShare : {n : Nat} -> (lo, hi : Space n) -> EvolutionState -> Proportion
+fieldCoreQuadranceShare lo hi st =
+  let inCore   = inSpaceBox lo hi
       pol      = polarityBox st
-      axes     = activeAxisAtomsOf ax pol
+      axes     = activeAxisAtomsOf 0 pol
       (dQ, oQ) = partitionDiagOffNested (quadranceOf pol)
       totQ     = stateQuadrance st
       cDiag    = totalMassBox (filterBox inCore (diagNested dQ))
-      isCoreLk = \a, b => a < b && maybe False inCore (findBox (\axKey, _ => canonLinkStart (ax.axisStep axKey) a b) axes)
+      isCoreLk = \a, b => a < b && maybe False inCore (findBox (\axKey, _ => canonLinkStart (wrapRecBox axKey) a b) axes)
       cOff     = totalMassBox (contractRNested (filterNestedBox isCoreLk oQ))
       cTot     = cDiag + cOff
   in if totQ <= 0 then MkProportion 0 1 else safeAffineProp cTot totQ
 
 public export
 bandMomentsWithPol :
-  GroupCoord k =>
-  AxisBasis k ->
-  (axisT : (RecBox BoxInt)) ->
+  (axisT : Configuration) ->
   (tLo, tHi : BoxInt) ->
-  Box (Box BoxInt k) k ->
-  (Box BoxInt k, BoxInt, BoxInt, BoxInt)
-bandMomentsWithPol ax axisT tLo tHi dPol =
-  let bandPol      = filterBox (\a => let t = coordAlong ax axisT a in t >= tLo && t <= tHi) (diagNested dPol)
+  Box (Box BoxInt Configuration) Configuration ->
+  (Box BoxInt Configuration, BoxInt, BoxInt, BoxInt)
+bandMomentsWithPol axisT tLo tHi dPol =
+  let bandPol      = filterBox (\a => let t = lookupRecBox axisT a in t >= tLo && t <= tHi) (diagNested dPol)
       qpBox        = bandPol .*. bandPol
       accQPol      = totalMassBox qpBox
-      momentRecBox = flattenRecBoxWith ax.toSiteRecBox qpBox
+      momentRecBox = flattenRecBoxWith id qpBox
   in (bandPol, lookupRecBox (axisAtom 0) momentRecBox, lookupRecBox axisT momentRecBox, accQPol)
 
 ||| Transverse-axis (`axisT`, `tLo <= t <= tHi`) background-subtracted excitation readout,
-||| composing `diagNested`, `offDiagNested`, `filterNestedBox`, `flattenRecBox`, and `<.> (contractRNested dFluxT <+> contractLNested dFluxT)`.
+||| composing `diagNested`, `offDiagNested`, `filterNestedBox`, `flattenRecBoxWith`, and `<.> (contractRNested dFluxT <+> contractLNested dFluxT)`.
 public export
 measureBandAxis :
-  GroupCoord k =>
-  AxisBasis k ->
-  (axisT : (RecBox BoxInt)) ->
+  (axisT : Configuration) ->
   (tLo, tHi : BoxInt) ->
-  (st, bgSt : EvolutionState k) ->
+  (st, bgSt : EvolutionState) ->
   QuadSummary ->
   (workSteps : Nat) ->
   ExcitationReport
-measureBandAxis ax axisT tLo tHi st bgSt quad workSteps =
+measureBandAxis axisT tLo tHi st bgSt quad workSteps =
   let dPol                       = subM (polarityBox st) (polarityBox bgSt)
-      stepT                      = ax.axisStep axisT
-      (bandPol, wX, wT, accQPol) = bandMomentsWithPol ax axisT tLo tHi dPol
+      stepT                      = wrapRecBox axisT
+      (bandPol, wX, wT, accQPol) = bandMomentsWithPol axisT tLo tHi dPol
       dFluxT                     = filterNestedBox (\x, y => y == combine x stepT) (offDiagNested dPol)
       accFlux                    = bandPol <.> (contractRNested dFluxT <+> contractLNested dFluxT)
       probe                      = (safeAffineProp wX accQPol, safeAffineProp wT accQPol, accFlux)
@@ -234,23 +229,21 @@ measureBandAxis ax axisT tLo tHi st bgSt quad workSteps =
 public export
 bandsEqualInBox :
   {n : Nat} ->
-  Ord k =>
-  AxisBasis k ->
   (lo, hi : Space n) ->
-  (st, bgSt, vacSt : EvolutionState k) ->
+  (st, bgSt, vacSt : EvolutionState) ->
   Bool
-bandsEqualInBox ax lo hi st bgSt vacSt =
-  let inBox = inSpaceBox ax lo hi
+bandsEqualInBox lo hi st bgSt vacSt =
+  let inBox = inSpaceBox lo hi
       fltP  = filterNestedBox (\a, b => inBox a && inBox b)
   in fltP (subM (polarityBox st) (polarityBox bgSt)) == fltP (polarityBox vacSt)
 
 ||| Quadrupole polarization between axes `axA` and `axB`:
 ||| `sum_{a} L(a, a + step_A) - sum_{a} L(a, a + step_B)`.
 public export
-loadQuadrupoleAxes : GroupCoord k => AxisBasis k -> (axA, axB : (RecBox BoxInt)) -> Box (Box BoxInt k) k -> BoxInt
-loadQuadrupoleAxes ax axA axB loadM =
+loadQuadrupoleAxes : (axA, axB : Configuration) -> Box (Box BoxInt Configuration) Configuration -> BoxInt
+loadQuadrupoleAxes axA axB loadM =
   let sumL = \axK =>
-        let step = ax.axisStep axK
+        let step = wrapRecBox axK
         in totalMassBox (contractRNested (filterNestedBox (\a, b => a < b && isJust (canonLinkStart step a b)) loadM))
   in sumL axA - sumL axB
 
@@ -261,38 +254,34 @@ loadQuadrupoleAxes ax axA axB loadM =
 ||| Exact rational deflection spread between the `+X` beam direction and shifted centroid `(wX, wT - t0 * accQ)`.
 public export
 measureBandDeflectionSpread :
-  GroupCoord k =>
-  AxisBasis k ->
-  (axisT : (RecBox BoxInt)) ->
+  (axisT : Configuration) ->
   (tLo, tHi : BoxInt) ->
   (t0 : BoxInt) ->
-  (st, bgSt : EvolutionState k) ->
+  (st, bgSt : EvolutionState) ->
   Proportion
-measureBandDeflectionSpread ax axisT tLo tHi t0 st bgSt =
-  let (_, wX, wT, accQ) = bandMomentsWithPol ax axisT tLo tHi (subM (polarityBox st) (polarityBox bgSt))
+measureBandDeflectionSpread axisT tLo tHi t0 st bgSt =
+  let (_, wX, wT, accQ) = bandMomentsWithPol axisT tLo tHi (subM (polarityBox st) (polarityBox bgSt))
       dW                = wT - t0 * accQ
   in spreadBetween blueMetric (fromSeqBox {n = 2} [1, 0]) (fromSeqBox {n = 2} [wX, dW])
 
 ||| Extracts the dimension-free quadrance-weighted spatial moment vector keyed directly by emergent
 ||| operator-axes (`Configuration`) externally (`st` untouched).
 public export
-observeStateMoment : Ord k => AxisBasis k -> EvolutionState k -> Box BoxInt Configuration
-observeStateMoment ax st =
+observeStateMoment : EvolutionState -> Box BoxInt Configuration
+observeStateMoment st =
   let d                   = diagNested (polarityBox st)
-      MkRecBox momentTree = flattenRecBoxWith ax.toSiteRecBox (scaleBox (MkBoxInt 2) (d .*. d))
+      MkRecBox momentTree = flattenRecBoxWith id (scaleBox (MkBoxInt 2) (d .*. d))
   in momentTree
 
 ||| External coordinate-free planar rotor observation `rotatePlanarVector g u1 u2` on the state moment (`st` untouched).
 public export
 observeRotatedMoment :
-  Ord k =>
-  AxisBasis k ->
   Box (Box BoxInt Configuration) Configuration ->
   (u1, u2 : Box BoxInt Configuration) ->
-  EvolutionState k ->
+  EvolutionState ->
   Box BoxInt Configuration
-observeRotatedMoment ax g u1 u2 st =
-  rotatePlanarVector g u1 u2 (observeStateMoment ax st)
+observeRotatedMoment g u1 u2 st =
+  rotatePlanarVector g u1 u2 (observeStateMoment st)
 
 --------------------------------------------------------------------------------
 -- 4. EMERGENT DYNAMICAL STAR CURVATURE FROM CAUSAL `loadBox` PACING
@@ -329,47 +318,46 @@ isValidStarCurvatureReport {m} (quads, denoms, _, normDet) =
   allBox (\_, d => d > 0) denoms &&
   isAffineRatio normDet
 
-||| Dimension-polymorphic Euclidean quadrance `Q_blue(u, v) = sum_i (v_i - u_i)^2`
-||| over any `AxisBasis k` (`Space n` or `(RecBox BoxInt)`), strictly via `RecBox` algebra.
+||| Dimension-polymorphic Euclidean quadrance `Q_blue(u, v) = sum_i (v_i - u_i)^2` over `Configuration`.
 public export
-siteEuclideanQuadrance : AxisBasis k -> k -> k -> BoxInt
-siteEuclideanQuadrance ax u v =
-  let diff = subM (ax.toSiteRecBox v) (ax.toSiteRecBox u)
+siteEuclideanQuadrance : Configuration -> Configuration -> BoxInt
+siteEuclideanQuadrance u v =
+  let diff = subM v u
   in diff <.> diff
 
 ||| Effective optical edge quadrance `(2 * paceScale + max 0 (linkLoadSum load u v))^2 * Q_blue(u, v)`
 ||| calibrated against external observer probe quadrance `probeQ` (`paceScale = max 1 probeQ`).
 public export
-opticalEdgeQuadrance : Ord k => AxisBasis k -> (probeQ : BoxInt) -> Box (Box BoxInt k) k -> k -> k -> BoxInt
-opticalEdgeQuadrance ax probeQ loadM u v =
+opticalEdgeQuadrance : (probeQ : BoxInt) -> Box (Box BoxInt Configuration) Configuration -> Configuration -> Configuration -> BoxInt
+opticalEdgeQuadrance probeQ loadM u v =
   let p      = if probeQ < MkBoxInt 1 then MkBoxInt 1 else probeQ
       base2B = MkBoxInt 2 * p
       rawC   = linkLoadSum loadM u v
       c      = if rawC < MkBoxInt 0 then MkBoxInt 0 else rawC
       nFac   = base2B + c
-  in nFac * nFac * siteEuclideanQuadrance ax u v
+  in nFac * nFac * siteEuclideanQuadrance u v
 
 ||| Canonical flat 2D centroid star `(v0, spokeAt)` around `c = [cx, cy]` at integer radius `r >= 1`:
 ||| Euclidean quadrances `(4, 5, 5; 13, 16, 13) * r^2` with `det(2G) = 0` identically.
 public export
-flatStar2D : AxisBasis k -> (cx, cy, r : SignedCoord) -> (k, Fin 3 -> k)
-flatStar2D ax cx cy r =
-  ( mkCoord ax [cx, cy]
+flatStar2D : (cx, cy, r : SignedCoord) -> (Configuration, Fin 3 -> Configuration)
+flatStar2D cx cy r =
+  ( mkRecBoxCoord [cx, cy]
   , \case
-      FZ        => mkCoord ax [cx + r + r, cy]
-      FS FZ     => mkCoord ax [cx - r, cy + r + r]
-      FS (FS _) => mkCoord ax [cx - r, cy - r - r] )
+      FZ        => mkRecBoxCoord [cx + r + r, cy]
+      FS FZ     => mkRecBoxCoord [cx - r, cy + r + r]
+      FS (FS _) => mkRecBoxCoord [cx - r, cy - r - r] )
 
 ||| Canonical flat 3D equilateral `120 deg` star in plane `x + y + z = const` around `c = [cx, cy, cz]`
 ||| at integer radius `r >= 1`: Euclidean quadrances `(2, 2, 2; 6, 6, 6) * r^2` with `det(2G) = 0` identically.
 public export
-flatStar3D : AxisBasis k -> (cx, cy, cz, r : SignedCoord) -> (k, Fin 3 -> k)
-flatStar3D ax cx cy cz r =
-  ( mkCoord ax [cx, cy, cz]
+flatStar3D : (cx, cy, cz, r : SignedCoord) -> (Configuration, Fin 3 -> Configuration)
+flatStar3D cx cy cz r =
+  ( mkRecBoxCoord [cx, cy, cz]
   , \case
-      FZ        => mkCoord ax [cx + r, cy - r, cz]
-      FS FZ     => mkCoord ax [cx, cy + r, cz - r]
-      FS (FS _) => mkCoord ax [cx - r, cy, cz + r] )
+      FZ        => mkRecBoxCoord [cx + r, cy - r, cz]
+      FS FZ     => mkRecBoxCoord [cx, cy + r, cz - r]
+      FS (FS _) => mkRecBoxCoord [cx - r, cy, cz + r] )
 
 ||| External intrinsic star-curvature readout on any `(S m)`-spoke star `(v0, spokeAt)`
 ||| derived strictly from `loadBox st` and observer `probeQ` (`st` untouched).
@@ -377,16 +365,14 @@ flatStar3D ax cx cy cz r =
 public export
 observeStarCurvature :
   {m : Nat} ->
-  Ord k =>
-  AxisBasis k ->
   (probeQ : BoxInt) ->
-  (v0 : k) ->
-  (spokeAt : Fin (S m) -> k) ->
-  EvolutionState k ->
+  (v0 : Configuration) ->
+  (spokeAt : Fin (S m) -> Configuration) ->
+  EvolutionState ->
   StarCurvatureReport (S m)
-observeStarCurvature {m} ax probeQ v0 spokeAt st =
-  let qEdge  = opticalEdgeQuadrance ax probeQ (loadBox st)
-      vertAt : Fin (S (S m)) -> k
+observeStarCurvature {m} probeQ v0 spokeAt st =
+  let qEdge  = opticalEdgeQuadrance probeQ (loadBox st)
+      vertAt : Fin (S (S m)) -> Configuration
       vertAt FZ     = v0
       vertAt (FS i) = spokeAt i
       edgeQ  = tabulateFinBox (\a => tabulateFinBox (\b => if a == b then MkBoxInt 0 else qEdge (vertAt a) (vertAt b)))

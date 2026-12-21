@@ -4,7 +4,7 @@ import Control.App
 import FinScBox
 import FinScBox.MultisetCodec
 import FinScSpaceTime.Time.Horizon
-import FinScSpaceTime.Dynamics.ClosedUniverse
+import FinScSpaceTime.Dynamics.Universe
 
 %default total
 
@@ -40,9 +40,9 @@ public export
 observeLinearWith : {0 a : Type} -> MultisetWeight c => ExternalLens c a out -> (uIn : a) -> PureObservation uIn out
 observeLinearWith lens uIn = MkPureObs uIn (applyExternalLens lens uIn) Refl
 
-||| Non-perturbing external `ExternalLens` observation on a linear `ClosedBox ctx s`.
+||| Non-perturbing external `ExternalLens` observation on a linear `ClosedBox s`.
 export
-observeClosedLens : MultisetWeight c => ExternalLens c s out -> (1 u : ClosedBox ctx s) -> App1 e (PureObservation u out)
+observeClosedLens : MultisetWeight c => ExternalLens c s out -> (1 u : ClosedBox s) -> App1 e (PureObservation u out)
 observeClosedLens lens u = observeClosedPure (applyExternalLens lens) u
 
 ||| Composes two pure focus/readout `ExternalLens` stages additively on observer `(spaceShift, timeShift)`

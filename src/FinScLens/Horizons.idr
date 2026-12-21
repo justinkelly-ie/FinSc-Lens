@@ -8,20 +8,20 @@ import FinScLens.Lenses
 %default total
 
 --------------------------------------------------------------------------------
--- 1. TOPOLOGICAL RELICS, CLOSE OUTCOMES, HORIZON SPECS & BOUNDARY EXCEPTIONS
+-- 1. SUPPORT RESIDUES, CLOSE OUTCOMES, HORIZON SPECS & BOUNDARY EXCEPTIONS
 --------------------------------------------------------------------------------
 
 ||| Quenched unsigned `MultisetBit` skeleton observed after `GohBound` exhaustion.
 public export
-TopologicalRelic : Type
-TopologicalRelic = RecBox MultisetBit
+SupportResidue : Type
+SupportResidue = RecBox MultisetBit
 
 ||| Observer classification of a quenched final state after closing an `App1` universe handle.
 public export
 data CloseOutcome : Type where
   ||| All opposing polarities annihilated back to the 0D vacuum root `[]`.
   CleanVacuumCollapse : CloseOutcome
-  ||| System froze at a static relic with exact global signed multiplicity sum and active work.
+  ||| System froze at a static residue with exact global signed multiplicity sum and active work.
   FrozenAtHorizon     : (staticTime : Time) -> (canonicalText : String) -> (workSteps : Nat) -> (globalNetSum : BoxInt) -> CloseOutcome
 
 public export
@@ -52,17 +52,10 @@ mkCloseOutcome : (isEmpty : Bool) -> (work : Nat) -> (net : BoxInt) -> (txt : St
 mkCloseOutcome True  _    _   _   = CleanVacuumCollapse
 mkCloseOutcome False work net txt = FrozenAtHorizon (StaticTime 0 (cast work)) txt work net
 
-||| Classifies a closed Model A `EvolutionState k` with a canonical parser-loadable `renderRecBox` spec.
+||| Classifies a closed Universe `Configuration` into a `CloseOutcome`.
 public export
-classifyFlatClose : Ord k => AxisBasis k -> EvolutionState k -> CloseOutcome
-classifyFlatClose ax state =
-  let work = stateActiveWork state
-  in mkCloseOutcome (state == neutral) work (stateNetSum state) (renderRecBox (embedEvolutionStateToRoot ax emptyRecBox state))
-
-||| Classifies a closed hereditary `Configuration` into a `CloseOutcome`.
-public export
-classifyHereditaryClose : Configuration -> CloseOutcome
-classifyHereditaryClose root =
+classifyUniverseClose : Configuration -> CloseOutcome
+classifyUniverseClose root =
   mkCloseOutcome (isEmptyRecBox root) (rootActivePeelWork root) (totalMassRecBox root) (renderRecBox root)
 
 ||| External observation horizon (`Observer = Time` cutoff + UV zoom depth).
@@ -127,8 +120,8 @@ HorizonObservationReport = (Time, Nat, Nat, Nat, StreamFreezeReason)
 public export
 observeHorizonFreeze : HorizonSpec -> (workPerCycle : Nat) -> HorizonObservationReport
 observeHorizonFreeze spec workPerCycle =
-  let relic : SolidifiedStream ()
-      relic =
+  let res : SolidifiedStream ()
+      res =
         freezeStateStreamWith
           (MkGohBound spec.budgetCap)
           spec.budgetCap
@@ -136,9 +129,9 @@ observeHorizonFreeze spec workPerCycle =
           ()
   in ( spec.boundTime
      , spec.retroDepth
-     , if workPerCycle == 0 then 0 else ssStepsUsed relic
-     , ssYieldsUsed relic
-     , relic.freezeReason )
+     , if workPerCycle == 0 then 0 else ssStepsUsed res
+     , ssYieldsUsed res
+     , res.freezeReason )
 
 --------------------------------------------------------------------------------
 -- 2. SERIALIZED BOUNDARY VALIDATORS
@@ -217,11 +210,11 @@ public export
 freezeGohSpreadStream : (n : Nat) -> (PolyNumber, Nat, Nat, Nat, StreamFreezeReason)
 freezeGohSpreadStream n =
   let (yBound, sBudget) = selfBoundOfRecBox (spreadZ n)
-      relic = freezeStreamWith yBound sBudget (*) 1 (streamGohDivisorFactors n)
-  in (relic.relicState, yBound.boundSteps, ssYieldsUsed relic, ssStepsUsed relic, relic.freezeReason)
+      res = freezeStreamWith yBound sBudget (*) 1 (streamGohDivisorFactors n)
+  in (res.residueState, yBound.boundSteps, ssYieldsUsed res, ssStepsUsed res, res.freezeReason)
 
 --------------------------------------------------------------------------------
--- 4. COMPILE-TIME QTT 0 CODEC & RELIC THEOREMS
+-- 4. COMPILE-TIME QTT 0 CODEC & RESIDUE THEOREMS
 --------------------------------------------------------------------------------
 
 public export
@@ -230,10 +223,10 @@ public export
 prfVacuumZeroStreamWork = Refl
 
 public export
-0 prfQuenchRelicIdempotent :
-  (let r0 : TopologicalRelic
+0 prfQuenchResidueIdempotent :
+  (let r0 : SupportResidue
        r0 = FinScBox.RecBox.castSupportRecBox FinScBox.RecBox.sampleUnitPairRecBox
        c0 : Configuration
        c0 = FinScBox.RecBox.castSupportRecBox r0
-   in the TopologicalRelic (FinScBox.RecBox.castSupportRecBox c0) == r0) = True
-prfQuenchRelicIdempotent = Refl
+   in the SupportResidue (FinScBox.RecBox.castSupportRecBox c0) == r0) = True
+prfQuenchResidueIdempotent = Refl
