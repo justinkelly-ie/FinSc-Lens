@@ -10,16 +10,8 @@ import FinScLens.Measurements
 %default total
 
 --------------------------------------------------------------------------------
--- LINEAR `App1` UNIVERSE LAB RUNNERS & AUDIT SUMMARY
+-- 1. LINEAR `App1` UNIVERSE LAB RUNNERS & AUDIT SUMMARY
 --------------------------------------------------------------------------------
-
-public export
-StepTel : Type
-StepTel = (BoxInt, Nat, Bool)
-
-public export
-isValidStepTel : StepTel -> Bool
-isValidStepTel (stQuad, _, stBalOk) = stQuad >= 0 && stBalOk
 
 public export
 EndAudit : Type
@@ -117,3 +109,63 @@ runUniverseEpoch0D amp = App1.do
   u1 <- splitVacuum0D amp u0
   u2 <- stepUniverseEpoch0D u1
   universeEndAudit u2
+
+--------------------------------------------------------------------------------
+-- 2. OPEN-RESERVOIR & TWO-UNIVERSE SEAM COUPLING LAB DRIVERS
+--------------------------------------------------------------------------------
+
+||| Injects any peeled `Configuration` residue key `k` (directed edge `mkEdgeKey a b` or site key `s`)
+||| directly into `EvolutionState` with flux weight `amp`.
+public export
+injectResidueBond : EvolutionState -> Configuration -> BoxInt -> EvolutionState
+injectResidueBond u k amp =
+  let (posA, posB) =
+        case unpackEdgeKey k of
+          Just (a, b) => (a, b)
+          Nothing     =>
+            let s = projectToSiteRecBox k
+            in (s, combine s (wrapRecBox (axisAtom 0)))
+  in u <+> singletonBox FZ (setMirroredEdge negWeight posA posB amp BoxLeaf)
+
+||| Coupled two-multiset boundary flow under the universal dynamics law:
+||| external reservoir `eSrc : Configuration` peels 1 bond quantum (`qAmp`, quadrance `qAmp^2`) per tick
+||| into `u : EvolutionState` via `viewAsAntiBox eSrc`, decoupling into closed evolution once `eSrc == []`.
+export
+stepCoupledSourceFlow :
+  (minDim : Nat) ->
+  (qAmp : BoxInt) ->
+  (EvolutionState, Configuration) ->
+  (StreamStep (EvolutionState, Configuration), Nat, Nat)
+stepCoupledSourceFlow minDim qAmp (u, eSrc) =
+  let (uIn, nextSrc) =
+        case viewAsAntiBox eSrc of
+          EmptyVacuum       => (u, emptyRecBox)
+          PopBlackBox k rst => (injectResidueBond u k qAmp, rst)
+          PopRedBox   k rst => (injectResidueBond u k (negate qAmp), rst)
+      (uNext, (yStep, sStep)) = stepDynamics minDim uIn
+  in if yStep == 0 && sStep == 0 && nextSrc == emptyRecBox
+       then (StreamDone, 0, 0)
+       else (StreamYield (uNext, nextSrc), max 1 yStep, sStep)
+
+||| Active bidirectional coupling of two evolving `EvolutionState` universes `(uA, uB)`
+||| across any `seam : Box (Box BoxInt Configuration) Configuration` boundary mask (`maskByNestedBox`, zero global oracle).
+export
+stepCoupledUniversePair :
+  (minDim : Nat) ->
+  (seam : Box (Box BoxInt Configuration) Configuration) ->
+  (qAmp : BoxInt) ->
+  (EvolutionState, EvolutionState) ->
+  (StreamStep (EvolutionState, EvolutionState), Nat, Nat)
+stepCoupledUniversePair minDim seam qAmp (uA, uB) =
+  let clampQ   = \w =>
+        if w >= qAmp then qAmp
+        else if w <= negate qAmp then negate qAmp
+        else tdiv2Box w
+      deltaPol = mapPruneNestedBox clampQ
+                   (maskByNestedBox (subM (polarityBox uA) (polarityBox uB)) seam)
+      deltaSt  = singletonBox FZ deltaPol
+      (nA, (yA, sA)) = stepDynamics minDim (subM uA deltaSt)
+      (nB, (yB, sB)) = stepDynamics minDim (uB <+> deltaSt)
+  in if yA + yB == 0 && sA + sB == 0
+       then (StreamDone, 0, 0)
+       else (StreamYield (nA, nB), max 1 (yA + yB), sA + sB)

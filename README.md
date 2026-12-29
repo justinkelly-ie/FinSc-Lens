@@ -19,10 +19,10 @@ FinSc-SpaceTime (Layer 2: Time.{Horizon, Stream}, Geometry.{Affine, Projective} 
 
 ## Modules
 
-- [`Lenses.idr`](src/FinScLens/Lenses.idr) — Passive `ExternalLens` (`spaceShift`, `timeShift`), `homogPolyLens`, `observeLinearWith`, `observeClosedLens`, and `composeExternalLens`.
-- [`Horizons.idr`](src/FinScLens/Horizons.idr) — Observer `Time` / UV cutoffs (`HorizonSpec`, `mkPolyBoundHorizonSpec`, `observeHorizonFreeze`), `CloseSummary` (`classifyUniverseClose`) & `rootActivePeelWork`, quenched `SupportResidue` (`castSupportRecBox`), Goh spread stream freeze-out, and `Dec`/`Subset` boundary validators.
+- [`Lenses.idr`](src/FinScLens/Lenses.idr) — Observer zoom algebra (`zoomTime`, `zoomSpace`, `applyZoom`, `invertZoom`, `packZoomSpec`, `unpackZoomSpec`), passive `ExternalLens` (`homogPolyLens`), `observeLinearWith`, `observeClosedLens`, and `composeExternalLens`.
+- [`Horizons.idr`](src/FinScLens/Horizons.idr) — Observer `Time` / UV cutoffs (`HorizonSpec`, `mkPolyBoundHorizonSpec`, `observeHorizonFreeze`), `CloseSummary` (`classifyUniverseClose`) & `rootActivePeelWork`, quenched `SupportResidue` (`castSupportRecBox`), and `Dec`/`Subset` boundary validators.
 - [`Measurements.idr`](src/FinScLens/Measurements.idr) — General readout summaries & star curvature (`QuadSummary`, `BandProbe`, `StarCurvatureReport`), spatial moment/flux/quadrupole reductions (`measureBandAxis`, `fieldCoreQuadranceShare`, `bandsEqualInBox`, `loadQuadrupoleAxes`), division-free projective/rotor-frame readouts (`measureBandDeflectionSpread`, `observeStateMoment`, `observeRotatedMoment`), and emergent dynamical star curvature (`opticalEdgeQuadrance`, `flatStar2D`, `flatStar3D`, `observeStarCurvature`).
-- [`Lab.idr`](src/FinScLens/Lab.idr) — Linear `App1` `Universe` (`ClosedBox Configuration`) runners (`StepTel`, `EndAudit`, `isValidStepTel`, `isValidEndAudit`, `universeEndAudit`, `bootInjectAndRun`, `bootInjectObserveAndClose`, `bootInjectAndRunTel`, `runUniverseEpoch0D`).
+- [`Lab.idr`](src/FinScLens/Lab.idr) — Linear `App1` `Universe` (`ClosedBox Configuration`) runners (`EndAudit`, `isValidEndAudit`, `universeEndAudit`, `bootInjectAndRun`, `bootInjectObserveAndClose`, `bootInjectAndRunTel`, `runUniverseEpoch0D`) plus open-reservoir & two-universe seam coupling drivers (`injectResidueBond`, `stepCoupledSourceFlow`, `stepCoupledUniversePair`).
 
 ## Building & Installing
 

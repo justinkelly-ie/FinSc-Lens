@@ -69,17 +69,6 @@ showBandProbe (x, y, sy) =
 -- 2. EXTERNAL SPATIAL MOMENTS, CORE QUADRANCE & LOAD QUADRUPOLE REDUCTIONS
 --------------------------------------------------------------------------------
 
-public export
-inSpaceBox : {n : Nat} -> (lo, hi : Space n) -> Configuration -> Bool
-inSpaceBox lo hi pos =
-  foldSpaceWithFin
-    (\i, loC, ok =>
-       ok &&
-       let c : SignedCoord
-           c = cast (lookupRecBox (axisAtom (finToNat i)) pos)
-       in c >= loC && c <= indexSpace i hi)
-    True lo
-
 ||| Exact rational share `[coreQ : totQ]` of `quadranceOf (polarityBox st)` localized inside `[lo..hi]`.
 public export
 fieldCoreQuadranceShare : {n : Nat} -> (lo, hi : Space n) -> EvolutionState -> Proportion
@@ -217,13 +206,6 @@ isValidStarCurvatureReport {m} (quads, denoms, _, normDet) =
   boxNonZeroCount denoms == m &&
   allBox (\_, d => d > 0) denoms &&
   isAffineRatio normDet
-
-||| Dimension-polymorphic Euclidean quadrance `Q_blue(u, v) = sum_i (v_i - u_i)^2` over `Configuration`.
-public export
-siteEuclideanQuadrance : Configuration -> Configuration -> BoxInt
-siteEuclideanQuadrance u v =
-  let diff = subM v u
-  in diff <.> diff
 
 ||| Effective optical edge quadrance `(2 * paceScale + max 0 (linkLoadSum load u v))^2 * Q_blue(u, v)`
 ||| calibrated against external observer probe quadrance `probeQ` (`paceScale = max 1 probeQ`).
