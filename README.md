@@ -4,29 +4,25 @@ title: FinSc-Lens README
 
 # FinSc-Lens
 
-**Pure installable Layer-3 observer library providing non-perturbing `ExternalLens`es, horizons, quenched `TopologicalRelic` skeletons, projective/frame readout reductions, and the polymorphic `BlackBoxLab` harness over [`FinSc-SpaceTime`](../FinSc-SpaceTime) and [`FinSc-Box`](../FinSc-Box).**
+**External observer library providing non-perturbing `ExternalLens`es (`homogPolyLens`), bounded horizons, quenched `SupportResidue` skeletons, projective/frame readout reductions, and linear `Universe` lab runners over [`FinSc-SpaceTime`](../FinSc-SpaceTime) and [`FinSc-Box`](../FinSc-Box).**
 
-`FinSc-Lens` sits at **Layer 3**, strictly between `FinSc-SpaceTime` and [`Finite-Science`](../Finite-Science):
+`FinSc-Lens` branches independently off `FinSc-SpaceTime` alongside [`FinSc-Physics`](../FinSc-Physics), ensuring intrinsic physical laws remain strictly observer-independent:
 
 ```text
-FinSc-Box (Layer 1: Pure Nested Box, RecBox, PolyNumber, Space n, QuadraticTriple)
+FinSc-Box (Layer 1: Pure Nested Box, RecBox, PolyNumber + Goh divisors, Space n, QuadraticTriple)
     │
     ▼
-FinSc-SpaceTime (Layer 2: Time.{Horizon, Stream}, Geometry.{Affine, Projective, GohSpread} + Dynamics)
-    │
-    ▼
-FinSc-Lens (Layer 3: ExternalLens, Horizons, Projective & Frame Readouts, BlackBoxLab)
-    │
-    ▼
-Finite-Science (Layer 4: Top-of-Stack Application & Interface Shell)
+FinSc-SpaceTime (Layer 2: Time.{Horizon, Stream}, Geometry.{Affine, Projective} + 4-Channel Dynamics)
+    ├──▶ FinSc-Physics (Operator Kernel) ──▶ FinSc-Action-Dynamics (91 Laws & Catalog)
+    └──▶ FinSc-Lens (ExternalLens, Horizons, Projective & Frame Readouts, Universe Lab)
 ```
 
 ## Modules
 
-- [`Lenses.idr`](src/FinScLens/Lenses.idr) — Passive `ExternalLens` (`spaceShift`, `timeShift`), `observeLinearWith`, `observeClosedLens`, and `composeExternalLens`.
-- [`Horizons.idr`](src/FinScLens/Horizons.idr) — Observer `Time` / UV cutoffs (`HorizonSpec`, `mkPolyBoundHorizonSpec`, `observeHorizonFreeze`), `CloseOutcome` classification & `rootActivePeelWork`, quenched `TopologicalRelic` (`castSupportRecBox`), Goh spread stream freeze-out, and `Dec`/`Subset` boundary validators.
-- [`Measurements.idr`](src/FinScLens/Measurements.idr) — Readout summaries & star curvature (`QuadSummary`, `BandProbe`, `ExcitationReport`, `SelfTrapReport`, `TwoBodyReport`, `CausalLightConeReport`, `AnisotropicStressReport`, `StarCurvatureReport`), spatial moment/flux/quadrupole reductions (`measureBandAxis`, `fieldCoreQuadranceShare`, `bandsEqualInBox`, `loadQuadrupoleAxes`), division-free projective/rotor-frame readouts (`measureBandDeflectionSpread`, `observeStateMoment`, `observeRotatedMoment`), and emergent dynamical star curvature (`opticalEdgeQuadrance`, `flatStar2D`, `flatStar3D`, `observeStarCurvature`).
-- [`Lab.idr`](src/FinScLens/Lab.idr) — Polymorphic multi-observer harness (`BlackBoxLab`, `StepTel`, `EndAudit`, `isValidStepTel`, `isValidEndAudit`, `flatLab`, `hereditaryLab`, `bootInjectAndRun`, `driveLabStepsTel`) comparing `ClosedBox (AxisBasis (Space n)) (EvolutionState (Space n))` and `ClosedBox () Configuration` (`(RecBox BoxInt)`) over strict `App1` linearity.
+- [`Lenses.idr`](src/FinScLens/Lenses.idr) — Passive `ExternalLens` (`spaceShift`, `timeShift`), `homogPolyLens`, `observeLinearWith`, `observeClosedLens`, and `composeExternalLens`.
+- [`Horizons.idr`](src/FinScLens/Horizons.idr) — Observer `Time` / UV cutoffs (`HorizonSpec`, `mkPolyBoundHorizonSpec`, `observeHorizonFreeze`), `CloseSummary` (`classifyUniverseClose`) & `rootActivePeelWork`, quenched `SupportResidue` (`castSupportRecBox`), Goh spread stream freeze-out, and `Dec`/`Subset` boundary validators.
+- [`Measurements.idr`](src/FinScLens/Measurements.idr) — General readout summaries & star curvature (`QuadSummary`, `BandProbe`, `StarCurvatureReport`), spatial moment/flux/quadrupole reductions (`measureBandAxis`, `fieldCoreQuadranceShare`, `bandsEqualInBox`, `loadQuadrupoleAxes`), division-free projective/rotor-frame readouts (`measureBandDeflectionSpread`, `observeStateMoment`, `observeRotatedMoment`), and emergent dynamical star curvature (`opticalEdgeQuadrance`, `flatStar2D`, `flatStar3D`, `observeStarCurvature`).
+- [`Lab.idr`](src/FinScLens/Lab.idr) — Linear `App1` `Universe` (`ClosedBox Configuration`) runners (`StepTel`, `EndAudit`, `isValidStepTel`, `isValidEndAudit`, `universeEndAudit`, `bootInjectAndRun`, `bootInjectObserveAndClose`, `bootInjectAndRunTel`, `runUniverseEpoch0D`).
 
 ## Building & Installing
 

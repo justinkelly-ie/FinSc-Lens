@@ -64,7 +64,8 @@ export
 universeEndAudit : (1 u : Universe) -> App1 {u = Any} e EndAudit
 universeEndAudit u = App1.do
   finRoot <- closeClosed0D u
-  App1.pure (rootEvolutionState finRoot, matterResidueQuadrance finRoot, verifyRootBalancedDipoles finRoot, abs (totalMassRecBox finRoot))
+  let st = rootEvolutionState finRoot
+  App1.pure (st, stateMatterQuadrance st, verifyRootBalancedDipoles finRoot, abs (totalMassRecBox finRoot))
 
 export
 bootInjectAndStep : (minDim, steps : Nat) -> EvolutionState -> App1 e Universe
@@ -102,8 +103,9 @@ bootInjectAndRunTel minDim steps seed = App1.do
   obs <- observeClosedPure (stepUniverseStepsTelRoot minDim steps) u1
   let MkPureObs u2 (rF, initQ, maxQ, work) _ = obs
   _   <- closeClosed0D u2
-  let ea : EndAudit
-      ea = (rootEvolutionState rF, matterResidueQuadrance rF, verifyRootBalancedDipoles rF, abs (totalMassRecBox rF))
+  let stF = rootEvolutionState rF
+      ea  : EndAudit
+      ea  = (stF, stateMatterQuadrance stF, verifyRootBalancedDipoles rF, abs (totalMassRecBox rF))
   App1.pure (ea, mkQuadSummary initQ (eaQuad ea) maxQ (eaNetSum ea), work, eaBalOk ea)
 
 ||| Parameter-free `0D` self-bounded epoch lab run (`bootUniverse -> splitVacuum0D amp -> stepUniverseEpoch0D -> universeEndAudit`)

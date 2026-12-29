@@ -56,6 +56,11 @@ composeExternalLens outer inner =
     (unionRecBox inner.timeShift outer.timeShift)
     outer.project
 
+||| Passive `ExternalLens` evaluating `evalHomogPoly deg m num den` without mutating `m`.
+public export
+homogPolyLens : (deg : Nat) -> (num, den : BoxInt) -> ExternalLens BoxInt (RecBox BoxInt) BoxInt
+homogPolyLens deg num den = zoomedRecBoxLens emptyRecBox emptyRecBox (\m => evalHomogPoly deg m num den)
+
 ------------------------------------------------------------------------
 -- LOADABLE ZOOM-SPEC TEXT CODEC & EVALUATOR
 ------------------------------------------------------------------------

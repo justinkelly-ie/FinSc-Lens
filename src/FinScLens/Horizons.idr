@@ -8,7 +8,7 @@ import FinScLens.Lenses
 %default total
 
 --------------------------------------------------------------------------------
--- 1. SUPPORT RESIDUES, CLOSE OUTCOMES, HORIZON SPECS & BOUNDARY EXCEPTIONS
+-- 1. SUPPORT RESIDUES, CLOSE SUMMARIES, HORIZON SPECS & BOUNDARY EXCEPTIONS
 --------------------------------------------------------------------------------
 
 ||| Quenched unsigned `MultisetBit` skeleton observed after `GohBound` exhaustion.
@@ -16,72 +16,53 @@ public export
 SupportResidue : Type
 SupportResidue = RecBox MultisetBit
 
-||| Observer classification of a quenched final state after closing an `App1` universe handle.
+||| Observer close-out summary `(staticTime, workSteps, globalNetSum, residueRoot)`
+||| after closing an `App1` universe handle (rendering text lazily on demand).
 public export
-data CloseOutcome : Type where
-  ||| All opposing polarities annihilated back to the 0D vacuum root `[]`.
-  CleanVacuumCollapse : CloseOutcome
-  ||| System froze at a static residue with exact global signed multiplicity sum and active work.
-  FrozenAtHorizon     : (staticTime : Time) -> (canonicalText : String) -> (workSteps : Nat) -> (globalNetSum : BoxInt) -> CloseOutcome
+CloseSummary : Type
+CloseSummary = (Time, Nat, BoxInt, Configuration)
 
 public export
-Eq CloseOutcome where
-  CleanVacuumCollapse           == CleanVacuumCollapse           = True
-  (FrozenAtHorizon t1 s1 w1 n1) == (FrozenAtHorizon t2 s2 w2 n2) =
-    t1 == t2 && s1 == s2 && w1 == w2 && n1 == n2
-  _ == _ = False
+isCleanVacuumClose : CloseSummary -> Bool
+isCleanVacuumClose (_, _, _, root) = isEmptyRecBox root
 
 public export
-Show CloseOutcome where
-  show CleanVacuumCollapse = "CleanVacuumCollapse([])"
-  show (FrozenAtHorizon t txt work net) =
-    "FrozenAtHorizon(time=" ++ show t ++ ", work=" ++ show work ++ ", net=" ++ show net ++ ", text=" ++ txt ++ ")"
+closeNetSum : CloseSummary -> BoxInt
+closeNetSum (_, _, net, _) = net
 
 public export
-closeNetSum : CloseOutcome -> BoxInt
-closeNetSum CleanVacuumCollapse       = 0
-closeNetSum (FrozenAtHorizon _ _ _ g) = g
+closeOutcomeText : CloseSummary -> String
+closeOutcomeText (_, _, _, root) = renderRecBox root
 
+||| Classifies a closed Universe `Configuration` into a `CloseSummary`.
 public export
-closeOutcomeText : CloseOutcome -> String
-closeOutcomeText CleanVacuumCollapse         = "[]"
-closeOutcomeText (FrozenAtHorizon _ txt _ _) = txt
-
-public export
-mkCloseOutcome : (isEmpty : Bool) -> (work : Nat) -> (net : BoxInt) -> (txt : String) -> CloseOutcome
-mkCloseOutcome True  _    _   _   = CleanVacuumCollapse
-mkCloseOutcome False work net txt = FrozenAtHorizon (StaticTime 0 (cast work)) txt work net
-
-||| Classifies a closed Universe `Configuration` into a `CloseOutcome`.
-public export
-classifyUniverseClose : Configuration -> CloseOutcome
+classifyUniverseClose : Configuration -> CloseSummary
 classifyUniverseClose root =
-  mkCloseOutcome (isEmptyRecBox root) (rootActivePeelWork root) (totalMassRecBox root) (renderRecBox root)
+  let work = if isEmptyRecBox root then 0 else rootActivePeelWork root
+  in (StaticTime 0 (cast work), work, totalMassRecBox root, root)
 
-||| External observation horizon (`Observer = Time` cutoff + UV zoom depth).
+||| External observation horizon `(boundTime, retroDepth, budgetCap)` (`Observer = Time` cutoff + UV zoom depth).
 public export
-record HorizonSpec where
-  constructor MkHorizonSpec
-  boundTime  : Time
-  retroDepth : Nat
-  budgetCap  : Nat
+HorizonSpec : Type
+HorizonSpec = (Time, Nat, Nat)
 
 public export
-Eq HorizonSpec where
-  a == b = a.boundTime == b.boundTime && a.retroDepth == b.retroDepth && a.budgetCap == b.budgetCap
+hsBoundTime : HorizonSpec -> Time
+hsBoundTime (bt, _, _) = bt
 
 public export
-Show HorizonSpec where
-  show h =
-    "HorizonSpec(bound=" ++ show h.boundTime ++
-    ", retro=" ++ show h.retroDepth ++
-    ", budget=" ++ show h.budgetCap ++ ")"
+hsRetroDepth : HorizonSpec -> Nat
+hsRetroDepth (_, rd, _) = rd
+
+public export
+hsBudgetCap : HorizonSpec -> Nat
+hsBudgetCap (_, _, cap) = cap
 
 ||| Sterling recognition predicate certifying a bounded, non-inverted `HorizonSpec`.
 public export
 isValidHorizonSpec : HorizonSpec -> Bool
-isValidHorizonSpec h =
-  isValidTime h.boundTime && h.boundTime /= OpenFuture && h.boundTime /= BilateralTime
+isValidHorizonSpec (bt, _, _) =
+  isValidTime bt && bt /= OpenFuture && bt /= BilateralTime
 
 ||| Typed boundary exceptions raised in the outer `App` observer shell (`MayThrow`)
 ||| while the inner `App1` universe remains strictly blind and `NoThrow` (`Usage = One`).
@@ -119,16 +100,16 @@ HorizonObservationReport = (Time, Nat, Nat, Nat, StreamFreezeReason)
 ||| Freezes a constant-work-per-cycle observer stream via `freezeStateStreamWith`.
 public export
 observeHorizonFreeze : HorizonSpec -> (workPerCycle : Nat) -> HorizonObservationReport
-observeHorizonFreeze spec workPerCycle =
+observeHorizonFreeze (bTime, rDepth, cap) workPerCycle =
   let res : SolidifiedStream ()
       res =
         freezeStateStreamWith
-          (MkGohBound spec.budgetCap)
-          spec.budgetCap
+          cap
+          cap
           (\u => if workPerCycle == 0 then (StreamSkip, 0, 1) else (StreamYield u, workPerCycle, 0))
           ()
-  in ( spec.boundTime
-     , spec.retroDepth
+  in ( bTime
+     , rDepth
      , if workPerCycle == 0 then 0 else ssStepsUsed res
      , ssYieldsUsed res
      , res.freezeReason )
@@ -197,7 +178,7 @@ public export
 mkPolyBoundHorizonSpec : (polyOrder, retroDepth : Nat) -> HorizonSpec
 mkPolyBoundHorizonSpec polyOrder retroDepth =
   let (_, stepBudget) = selfBoundOfRecBox (spreadZ polyOrder)
-  in MkHorizonSpec (BoundedTime stepBudget) retroDepth stepBudget
+  in (BoundedTime stepBudget, retroDepth, stepBudget)
 
 ||| Streams irreducible spread polynumber divisor factors `Psi_d(x)` across ticks `d = 1..n`.
 ||| (Historically: Goh / Cigler-Herbig cyclotomic spread polynomial factorization.)
@@ -211,7 +192,7 @@ freezeGohSpreadStream : (n : Nat) -> (PolyNumber, Nat, Nat, Nat, StreamFreezeRea
 freezeGohSpreadStream n =
   let (yBound, sBudget) = selfBoundOfRecBox (spreadZ n)
       res = freezeStreamWith yBound sBudget (*) 1 (streamGohDivisorFactors n)
-  in (res.residueState, yBound.boundSteps, ssYieldsUsed res, ssStepsUsed res, res.freezeReason)
+  in (res.residueState, yBound, ssYieldsUsed res, ssStepsUsed res, res.freezeReason)
 
 --------------------------------------------------------------------------------
 -- 4. COMPILE-TIME QTT 0 CODEC & RESIDUE THEOREMS

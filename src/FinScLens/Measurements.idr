@@ -15,15 +15,6 @@ isValidQuadBounds : (initQ, finalQ, maxQ : BoxInt) -> Bool
 isValidQuadBounds initQ finalQ maxQ =
   initQ >= 0 && finalQ >= 0 && initQ <= maxQ && finalQ <= maxQ
 
-public export
-isUnitShare : Proportion -> Bool
-isUnitShare p =
-  isAffineRatio p && propGe p (MkProportion 0 1) && propLe p (MkProportion 1 1)
-
-public export
-safeAffineProp : BoxInt -> BoxInt -> Proportion
-safeAffineProp num den = if den == 0 then MkProportion 0 1 else MkProportion num den
-
 ||| Canonical quadrance and signed net-sum summary keyed over `Fin 4` (`0 = initQ`, `1 = finalQ`, `2 = maxQ`, `3 = netSum`).
 ||| Inherits `Eq`, `Ord`, `Show`, `Semigroup`, `Monoid`, `ZeroGroup`, and `MultisetAlgebra BoxInt`.
 public export
@@ -74,94 +65,6 @@ showBandProbe : BandProbe -> String
 showBandProbe (x, y, sy) =
   "(x=" ++ show x ++ ", y=" ++ show y ++ ", sy=" ++ show sy ++ ")"
 
-||| Trajectory & quadrance readout `(excProbe, excQuad, activeWorkSteps)`.
-public export
-ExcitationReport : Type
-ExcitationReport = (BandProbe, QuadSummary, Nat)
-
-public export
-erProbe : ExcitationReport -> BandProbe
-erProbe (p, _, _) = p
-
-public export
-erQuad : ExcitationReport -> QuadSummary
-erQuad (_, q, _) = q
-
-public export
-erWork : ExcitationReport -> Nat
-erWork (_, _, w) = w
-
-public export
-isValidExcitationReport : ExcitationReport -> Bool
-isValidExcitationReport (p, q, _) = isValidBandProbe p && isValidQuadSummary q
-
-public export
-showExcitationReport : ExcitationReport -> String
-showExcitationReport (p, q, w) =
-  "Excitation(probe=" ++ showBandProbe p ++ ", quad=" ++ show q ++ ", work=" ++ show w ++ ")"
-
-||| Self-trapping readout `(stQuad, coreShare, workSteps)`.
-public export
-SelfTrapReport : Type
-SelfTrapReport = (QuadSummary, Proportion, Nat)
-
-public export
-isValidSelfTrapReport : SelfTrapReport -> Bool
-isValidSelfTrapReport (q, share, _) = isUnitShare share && isValidQuadSummary q
-
-public export
-showSelfTrapReport : SelfTrapReport -> String
-showSelfTrapReport (q, sh, w) =
-  "SelfTrap(quad=" ++ show q ++ ", coreShare=" ++ show sh ++ ", work=" ++ show w ++ ")"
-
-||| Equal-quadrance 2-body mutual deflection readout `(tbBot, tbTop, tbSingleBot, tbLinearBotSy, tbQuad)`.
-public export
-TwoBodyReport : Type
-TwoBodyReport = (BandProbe, BandProbe, BandProbe, BoxInt, QuadSummary)
-
-public export
-isValidTwoBodyReport : TwoBodyReport -> Bool
-isValidTwoBodyReport (bot, top, sng, _, q) =
-  isValidBandProbe bot && isValidBandProbe top && isValidBandProbe sng && isValidQuadSummary q
-
-public export
-showTwoBodyReport : TwoBodyReport -> String
-showTwoBodyReport (b, t, s, l, q) =
-  "TwoBody(bot=" ++ showBandProbe b ++ ", top=" ++ showBandProbe t ++
-  ", singleBot=" ++ showBandProbe s ++ ", linBotSy=" ++ show l ++ ", quad=" ++ show q ++ ")"
-
-||| Finite-speed `c = 1` causal cone readout `(spacelikeExact, earlyVacX, earlyDp, lateVacX, lateDp)`.
-public export
-CausalLightConeReport : Type
-CausalLightConeReport = (Bool, Proportion, BandProbe, Proportion, BandProbe)
-
-public export
-isValidCausalLightConeReport : CausalLightConeReport -> Bool
-isValidCausalLightConeReport (_, ev, ed, lv, ld) =
-  isAffineRatio ev && isAffineRatio lv && isValidBandProbe ed && isValidBandProbe ld
-
-public export
-showCausalLightConeReport : CausalLightConeReport -> String
-showCausalLightConeReport (ex, ev, ed, lv, ld) =
-  "LightCone(spacelikeExact=" ++ show ex ++ ", earlyVacX=" ++ show ev ++
-  ", earlyDp=" ++ showBandProbe ed ++ ", lateVacX=" ++ show lv ++ ", lateDp=" ++ showBandProbe ld ++ ")"
-
-||| Anisotropic directional load stress readout `(quadHoriz, quadVert, probeHoriz, probeVert, symLoadOk, netSum)`.
-public export
-AnisotropicStressReport : Type
-AnisotropicStressReport = (BoxInt, BoxInt, BandProbe, BandProbe, Bool, BoxInt)
-
-public export
-isValidAnisotropicStressReport : AnisotropicStressReport -> Bool
-isValidAnisotropicStressReport (_, _, pH, pV, _, _) = isValidBandProbe pH && isValidBandProbe pV
-
-public export
-showAnisotropicStressReport : AnisotropicStressReport -> String
-showAnisotropicStressReport (qH, qV, pH, pV, sym, net) =
-  "AnisoStress(qH=" ++ show qH ++ ", qV=" ++ show qV ++
-  ", probeH=" ++ showBandProbe pH ++ ", probeV=" ++ showBandProbe pV ++
-  ", symLoad=" ++ show sym ++ ", net=" ++ show net ++ ")"
-
 --------------------------------------------------------------------------------
 -- 2. EXTERNAL SPATIAL MOMENTS, CORE QUADRANCE & LOAD QUADRUPOLE REDUCTIONS
 --------------------------------------------------------------------------------
@@ -205,24 +108,21 @@ bandMomentsWithPol axisT tLo tHi dPol =
       momentRecBox = flattenRecBoxWith id qpBox
   in (bandPol, lookupRecBox (axisAtom 0) momentRecBox, lookupRecBox axisT momentRecBox, accQPol)
 
-||| Transverse-axis (`axisT`, `tLo <= t <= tHi`) background-subtracted excitation readout,
+||| Transverse-axis (`axisT`, `tLo <= t <= tHi`) background-subtracted excitation `BandProbe`,
 ||| composing `diagNested`, `offDiagNested`, `filterNestedBox`, `flattenRecBoxWith`, and `<.> (contractRNested dFluxT <+> contractLNested dFluxT)`.
 public export
 measureBandAxis :
   (axisT : Configuration) ->
   (tLo, tHi : BoxInt) ->
   (st, bgSt : EvolutionState) ->
-  QuadSummary ->
-  (workSteps : Nat) ->
-  ExcitationReport
-measureBandAxis axisT tLo tHi st bgSt quad workSteps =
+  BandProbe
+measureBandAxis axisT tLo tHi st bgSt =
   let dPol                       = subM (polarityBox st) (polarityBox bgSt)
       stepT                      = wrapRecBox axisT
       (bandPol, wX, wT, accQPol) = bandMomentsWithPol axisT tLo tHi dPol
       dFluxT                     = filterNestedBox (\x, y => y == combine x stepT) (offDiagNested dPol)
       accFlux                    = bandPol <.> (contractRNested dFluxT <+> contractLNested dFluxT)
-      probe                      = (safeAffineProp wX accQPol, safeAffineProp wT accQPol, accFlux)
-  in (probe, quad, workSteps)
+  in (safeAffineProp wX accQPol, safeAffineProp wT accQPol, accFlux)
 
 ||| Bit-for-bit check that `(st - bgSt)` matches `vacSt` identically on every polarity entry
 ||| inside the hyperbox `[lo..hi]` (confirming zero action-at-a-distance outside the `c = 1` cone).
