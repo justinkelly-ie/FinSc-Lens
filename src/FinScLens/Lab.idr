@@ -34,12 +34,8 @@ eaNetSum : EndAudit -> BoxInt
 eaNetSum (_, _, _, net) = net
 
 public export
-eaFieldQuad : EndAudit -> BoxInt
-eaFieldQuad = stateQuadrance . eaState
-
-public export
 eaQuad : EndAudit -> BoxInt
-eaQuad a = eaFieldQuad a + eaMatterQuad a
+eaQuad = stateTotalQuadrance . eaState
 
 public export
 eaAntiOk, eaSymOk, endAuditFlagsOk, isValidEndAudit : EndAudit -> Bool

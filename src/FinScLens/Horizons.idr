@@ -47,10 +47,6 @@ HorizonSpec : Type
 HorizonSpec = (Time, Nat, Nat)
 
 public export
-hsBoundTime : HorizonSpec -> Time
-hsBoundTime (bt, _, _) = bt
-
-public export
 hsRetroDepth : HorizonSpec -> Nat
 hsRetroDepth (_, rd, _) = rd
 
@@ -112,7 +108,7 @@ observeHorizonFreeze (bTime, rDepth, cap) workPerCycle =
      , rDepth
      , if workPerCycle == 0 then 0 else ssStepsUsed res
      , ssYieldsUsed res
-     , res.freezeReason )
+     , freezeReason res )
 
 --------------------------------------------------------------------------------
 -- 2. SERIALIZED BOUNDARY VALIDATORS
