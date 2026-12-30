@@ -16,6 +16,11 @@ public export
 SupportResidue : Type
 SupportResidue = RecBox MultisetBit
 
+||| Quenches an `EvolutionState` into its unsigned `SupportResidue` skeleton (`RecBox MultisetBit`).
+public export
+quenchStateSupport : EvolutionState -> SupportResidue
+quenchStateSupport = castSupportRecBox . packStateToRoot
+
 ||| Observer close-out summary `(staticTime, workSteps, globalNetSum, residueRoot)`
 ||| after closing an `App1` universe handle (rendering text lazily on demand).
 public export
@@ -34,11 +39,12 @@ public export
 closeOutcomeText : CloseSummary -> String
 closeOutcomeText (_, _, _, root) = renderRecBox root
 
-||| Classifies a closed Universe `Configuration` into a `CloseSummary`.
+||| Classifies a closed Universe `EvolutionState` into a `CloseSummary` via its zero-sum `packStateToRoot` snapshot.
 public export
-classifyUniverseClose : Configuration -> CloseSummary
-classifyUniverseClose root =
-  let work = if isEmptyRecBox root then 0 else rootActivePeelWork root
+classifyUniverseClose : EvolutionState -> CloseSummary
+classifyUniverseClose st =
+  let root = packStateToRoot st
+      work = if isEmptyRecBox root then 0 else rootActivePeelWork root
   in (StaticTime 0 (cast work), work, totalMassRecBox root, root)
 
 ||| External observation horizon `(boundTime, retroDepth, budgetCap)` (`Observer = Time` cutoff + UV zoom depth).
@@ -169,11 +175,11 @@ requireValidHorizon = requireBy isValidHorizonSpec InvalidHorizonSpecError
 -- 3. POLYNUMBER HORIZON CUTOFFS
 --------------------------------------------------------------------------------
 
-||| Derives an observer `HorizonSpec` intrinsically from `selfBoundOfRecBox (spreadZ polyOrder)`.
+||| Derives an observer `HorizonSpec` intrinsically from `selfBoundOfPoly (spreadZ polyOrder)`.
 public export
 mkPolyBoundHorizonSpec : (polyOrder, retroDepth : Nat) -> HorizonSpec
 mkPolyBoundHorizonSpec polyOrder retroDepth =
-  let (_, stepBudget) = selfBoundOfRecBox (spreadZ polyOrder)
+  let (_, stepBudget) = selfBoundOfPoly (spreadZ polyOrder)
   in (BoundedTime stepBudget, retroDepth, stepBudget)
 
 --------------------------------------------------------------------------------

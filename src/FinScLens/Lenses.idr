@@ -3,7 +3,7 @@ module FinScLens.Lenses
 import Control.App
 import FinScBox
 import FinScBox.MultisetCodec
-import FinScSpaceTime.Dynamics.Universe
+import FinScSpaceTime
 
 %default total
 
@@ -57,6 +57,11 @@ public export
 zoomedRecBoxLens : (spaceShift, timeShift : RecBox c) -> (RecBox c -> out) -> ExternalLens c (RecBox c) out
 zoomedRecBoxLens sShift tShift proj = MkExternalLens (\m => m) sShift tShift proj
 
+||| Passive `EvolutionState` lens projecting via `packStateToRoot` at `(spaceShift, timeShift)` with readout `proj`.
+public export
+zoomedStateLens : (spaceShift, timeShift : Configuration) -> (Configuration -> out) -> ExternalLens BoxInt EvolutionState out
+zoomedStateLens sShift tShift proj = MkExternalLens packStateToRoot sShift tShift proj
+
 ||| Evaluates a passive `ExternalLens` on `uIn : a`, packaging the untouched value as a
 ||| linear `1 uOut : a` handle alongside a compile-time `QTT 0` non-perturbation witness `0 same : uOut = uIn`.
 public export
@@ -78,11 +83,6 @@ composeExternalLens outer inner =
     (unionRecBox inner.spaceShift outer.spaceShift)
     (unionRecBox inner.timeShift outer.timeShift)
     outer.project
-
-||| Passive `ExternalLens` evaluating `evalHomogPoly deg m num den` without mutating `m`.
-public export
-homogPolyLens : (deg : Nat) -> (num, den : BoxInt) -> ExternalLens BoxInt (RecBox BoxInt) BoxInt
-homogPolyLens deg num den = zoomedRecBoxLens emptyRecBox emptyRecBox (\m => evalHomogPoly deg m num den)
 
 ------------------------------------------------------------------------
 -- 2. ZERO-SUM ZOOM-SPEC CODEC & TEXT EVALUATOR
